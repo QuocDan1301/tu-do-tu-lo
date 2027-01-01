@@ -1,4 +1,4 @@
-// Gói cả game thành một tệp dist/index.html: node dong-goi.mjs
+// Gói cả game thành một tệp dist/index.html, và chép ra index.html ở thư mục gốc cho GitHub Pages: node dong-goi.mjs
 import { build } from "vite";
 import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -13,3 +13,6 @@ html = html.replace(tag[0], "").replace("</body>", () => `<script type="module">
 writeFileSync(page, html);
 rmSync(root + "dist/assets", { recursive: true, force: true });
 console.log("xong", page, Math.round(html.length / 1024), "KB");
+
+// Bản cho GitHub Pages: trang web đọc index.html ở thư mục gốc của kho, nên chép thêm một bản ra đó
+writeFileSync(root + "../index.html", html);
