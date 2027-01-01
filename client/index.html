@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Làng Phố — Xóm quê (chơi thử)</title>
+  <title>Tự Do Tự Lo — Xóm quê (chơi thử)</title>
   <meta name="claude:search" content="Trò chơi 3D góc nhìn thứ ba về cuộc sống ở làng quê Việt Nam: trồng trọt, câu cá, nuôi con vật, đi chợ, đi học, mua đất dựng nhà và bày đồ đạc. Chơi bằng cần đi lại và nút bấm trên điện thoại, hoặc bàn phím và chuột trên máy tính. Cùng kiểu với các game nông trại, life-sim như Animal Crossing, Story of Seasons." />
   <script>
     // máy không cho trang lưu dữ liệu thì chơi tạm bằng bộ nhớ (đóng trang là mất), chứ không đứng game
@@ -418,7 +418,7 @@
     #face .in { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; padding: 14px; border-radius: 4px; color: var(--muc); background: var(--giay); box-shadow: inset 0 1px 6px rgba(70, 40, 10, 0.35); }
     #face .side { display: flex; flex-direction: column; gap: 6px; min-height: 0; } #face .side p { margin: 0; font-size: 12.5px; text-align: center; color: #6a4a1e; }
     @media (max-height: 480px) and (min-width: 600px) { /* điện thoại nằm ngang: tên game bên trái, bảng bên phải */
-      #welcome { padding: 8px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); } #welcome .col { width: min(860px, 100%); grid-template-columns: minmax(150px, 1fr) minmax(0, 500px); grid-template-rows: 1fr auto auto 1fr; column-gap: 24px; } #welcome h1 { grid-row: 2; white-space: nowrap; } #welcome .lead { grid-row: 3; margin: 2px 0 0; text-align: center; text-wrap: balance; } #welcome-box { grid-area: 1 / 2 / 5 / 3; align-self: center; } #welcome-box .who { max-height: calc(100vh - 150px); }
+      #welcome { padding: 8px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); } #welcome .col { width: min(860px, 100%); grid-template-columns: minmax(min-content, 1fr) minmax(0, 500px); grid-template-rows: 1fr auto auto 1fr; column-gap: 24px; } #welcome h1 { grid-row: 2; white-space: nowrap; } #welcome .lead { grid-row: 3; margin: 2px 0 0; text-align: center; text-wrap: balance; } #welcome-box { grid-area: 1 / 2 / 5 / 3; align-self: center; } #welcome-box .who { max-height: calc(100vh - 150px); }
     }
     #face-pic { width: 100%; flex: 1; min-height: 0; object-fit: cover; border-radius: 6px; border: 1px solid #c9b48a; box-sizing: border-box; background: linear-gradient(180deg, #cfe3d8, #f3ead0); cursor: ew-resize; touch-action: none; user-select: none; }
     #face .pick { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
@@ -937,7 +937,7 @@
   </style>
 </head>
 <body>
-  <div id="opening"><b>Làng Phố</b><span>Đang dựng làng, chờ một chút nhé</span></div>
+  <div id="opening"><b>Tự Do Tự Lo</b><span>Đang dựng làng, chờ một chút nhé</span></div>
   <script>
     addEventListener("error", (e) => {
       const o = document.getElementById("opening");
@@ -966,7 +966,7 @@
       <path d="M0 700q400-60 800-20t800-20v240H0z" fill="#2c110b"/>
       <g fill="none" stroke="#d4a84b" stroke-width="3" opacity=".5"><path d="M0 742q420-56 820-18t780-24M0 790q440-50 840-12t760-22M0 846q460-44 860-8t740-18M330 716q-60 90-190 190M760 722q-8 90-60 190M1180 704q60 100 170 200"/></g>
     </svg>
-    <div class="col"><h1 class="gold">Làng Phố</h1><p class="lead">Cuộc sống ở một làng quê Việt Nam</p><section id="welcome-box" class="plaque"></section></div>
+    <div class="col"><h1 class="gold">Tự Do Tự Lo</h1><p class="lead">Cuộc sống ở một làng quê Việt Nam</p><section id="welcome-box" class="plaque"></section></div>
   </main>
   <div id="haze"></div>
   <div id="faint" role="status"><p><b>Ngất vì say</b><span id="faint-left"></span><small id="faint-note"></small></p></div>

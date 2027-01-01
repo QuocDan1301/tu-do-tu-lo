@@ -93,7 +93,7 @@ const ids = ["nha_tranh", "nha_hai_gian", "nha_ba_gian"];
 const only = ids.map((id) => symbols.match(new RegExp(`<symbol id="s_${id}"[^]*?</symbol>`))[0]).join("");
 fs.writeFileSync(
   path.join(OUT, "so-sanh-nha-que.html"),
-  `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Làng Phố — Ba cỡ nhà quê</title>
+  `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Tự Do Tự Lo — Ba cỡ nhà quê</title>
 <style>body{margin:0;background:#f4ecdc;color:#3a241a;font-family:system-ui,"Segoe UI",sans-serif;padding:18px}h1{font-size:20px;margin:0 0 10px}
 .scene svg{width:100%;max-width:1120px;height:auto;display:block;border-radius:14px}.zoom svg{width:100%;max-width:704px;height:auto;display:block;background:#fffaf0;border-radius:14px}</style></head><body>
 <svg width="0" height="0" style="position:absolute">${only}</svg>
@@ -107,7 +107,7 @@ const card = (item) =>
 const grid = (group) => `<div class="grid">${B.LIST.filter((i) => i.group === group).map(card).join("")}</div>`;
 
 const html = `<!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8"><title>Làng Phố — Nhà cửa Việt Nam</title>
+<html lang="vi"><head><meta charset="utf-8"><title>Tự Do Tự Lo — Nhà cửa Việt Nam</title>
 <style>
  body{margin:0;background:#f4ecdc;color:#3a241a;font-family:system-ui,"Segoe UI",sans-serif;padding:0 24px 36px}
  h1{margin:0;padding-top:22px;font-size:22px} h2{font-size:17px;margin:26px 0 10px} p{margin:6px 0 0;color:#7a6450;font-size:14px}

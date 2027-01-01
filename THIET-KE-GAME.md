@@ -1,5 +1,7 @@
-# Tài liệu thiết kế game — tên tạm: "Làng Phố"
+# Tài liệu thiết kế game "Tự Do Tự Lo"
 
+> "Làng Phố" là tên ngôi làng trong game (ghi trên giấy tờ, trường học, bệnh viện), không phải tên game. Khoá lưu dữ liệu vẫn là `langpho.*`, đừng đổi kẻo mất tiến trình của người chơi.
+>
 > Game online mô phỏng cuộc sống ở làng quê và phố thị Việt Nam. Nhiều người chơi cùng sống trong một thế giới chạy liên tục theo giờ thật: kiếm sống, phát triển bản thân, yêu đương, cưới hỏi, nuôi con.
 
 Ngày chốt: 03/12/2026
