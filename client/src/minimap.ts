@@ -14,7 +14,7 @@ import type { FarmState } from "../../shared/farm";
 import { outPoint } from "../../shared/placed";
 import { getArea } from "../../shared/village";
 import { houseOfPlot } from "../../shared/homes";
-import { TILE, isPier, isSea, marketGateLegs, piersOf, runOut, schoolGateLegs, sideOf, solidRect, type Area, type Door, type MapObject, type Point, type Rect } from "../../shared/world";
+import { TILE, coopOf, isPier, isSea, marketGateLegs, piersOf, runOut, schoolGateLegs, sideOf, solidRect, type Area, type Door, type MapObject, type Point, type Rect } from "../../shared/world";
 
 /** Những gì bản đồ cần biết về khu đang đứng. */
 export interface MapView {
@@ -96,7 +96,7 @@ function drawObject(c: Ctx, o: MapObject) {
   if (s === "chuong_ban") return box(c, { x: o.x - 70, y: o.y - 74, w: 140, h: 74 }, 6, "#d8b968", "#6b4526", 5);
   if (s.startsWith("nen_nha_")) return box(c, { x: o.x - (s === "nen_nha_tranh" ? 110 : s === "nen_nha_hai_gian" ? 172 : 214), y: o.y - 150, w: s === "nen_nha_tranh" ? 220 : s === "nen_nha_hai_gian" ? 344 : 428, h: 150 }, 4, "#c79a63", "#f4efe2", 6);
   if (!r) return;
-  if (s.startsWith("xay_")) return box(c, r, 6, "#d9a27c", "#8a5a36", 7);
+  if (s.startsWith("xay_") && !s.startsWith("xay_chuong_")) return box(c, r, 6, "#d9a27c", "#8a5a36", 7);
   if (roof) {
     const h = Math.max(r.h, 84), b = { x: r.x - 10, y: r.y + r.h - h, w: r.w + 20, h };
     box(c, b, 9, roof[0], roof[1], 7);
@@ -115,7 +115,7 @@ function drawObject(c: Ctx, o: MapObject) {
   else if (s.startsWith("khung_thanh")) box(c, r, 3, "#fbf8ee", C.fence, 5);
   else if (s === "trong_truong") disc(c, o.x, o.y - 20, 24, "#b8322a", "#6a2417", 5);
   else if (s === "ban_an") box(c, { x: o.x - 35, y: o.y - 62, w: 70, h: 51 }, 5, "#eef2f3", "#77675a", 4);
-  else if (s.startsWith("chuong_")) box(c, r, 6, "#b98a55", "#6b4526", 5);
+  else if (coopOf(s)) box(c, r, 6, s.startsWith("xay_") ? "#d9a27c" : /_[23]$/.test(s) ? "#b5563a" : "#b98a55", "#6b4526", 5);
   else if (s === "gieng" || s === "chum_nuoc") disc(c, o.x, o.y - r.h / 2, r.w / 2, "#7fb8c8", "#77675a", 6);
   else if (s.startsWith("xe_khach")) box(c, r, 14, s === "xe_khach" ? "#d8483a" : "#3f86b8", "#fbf2db", 7);
   else if (s === "xe_cuu_thuong" || s === "xe_cong_an") box(c, r, 12, "#fbf8f0", s === "xe_cong_an" ? "#4f7a45" : "#d8362c", 7);

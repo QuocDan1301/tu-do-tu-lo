@@ -5,30 +5,32 @@ import { blade } from "./shapes";
 import { isCattle } from "./cattle";
 import { liveOf } from "./beasts";
 import { animalModel, beastModel, beastSize, proto } from "./models";
-import { BEAST, brooding, growth, isCoop, petsIn, readyIn, type Beast, type Coop, type Herd } from "../../../shared/livestock";
-import type { Animal, Area, Point } from "../../../shared/world";
+import { BEAST, brooding, growth, petsIn, readyIn, type Beast, type Coop, type Herd } from "../../../shared/livestock";
+import { coopOf, type Animal, type Area, type Point } from "../../../shared/world";
 
 type G = THREE.Group;
 export interface Roamer { a: Animal; obj: THREE.Group; x: number; y: number; tx: number; ty: number; wait: number; t: number; yaw: number; pet?: number; rush?: boolean; face?: number; mom?: Roamer; nest?: Point & { yaw: number }; hop?: number; hold?: number; eat?: boolean }
 const SPEED: Record<Beast, number> = { ga: 34, vit: 16, lon: 20, bo: 15, trau: 13 };
-/** Máng đặt ở đâu so với chuồng (ô), và mặt thức ăn trong máng: cao, rộng, sâu. */
+/** Máng đặt ở đâu so với chuồng (ô), và mặt thức ăn trong máng: cao, rộng, sâu. Chuồng lên cấp thì máng dài thêm về bên trái. */
 const TROUGH: Record<Coop, { x: number; z: number; y: number; w: number; d: number }> = {
   chuong_ga: { x: 0.66, z: 0.42, y: 0.07, w: 0.62, d: 0.16 },
   chuong_lon: { x: 0.62, z: 0.4, y: 0.13, w: 0.86, d: 0.22 },
   chuong_trau: { x: 0.6, z: 0.42, y: 0.22, w: 1.16, d: 0.3 },
 };
-const NEST = { x: -0.62, z: 0.4 }, PAIL = { x: -0.7, z: 0.42 };
-const BROOD = { x: -0.06, z: 0.46, step: 0.46, max: 3 }; // ổ ấp: mỗi mẹ một ổ, xếp dọc
+const LONG: Record<Coop, number[]> = { chuong_ga: [0, 0.14, 0.24], chuong_lon: [0, 0.3, 0.55], chuong_trau: [0, 0.3, 0.6] };
+const troughOf = (c: Coop, lv: number) => ({ ...TROUGH[c], x: TROUGH[c].x - LONG[c][lv - 1] / 2, w: TROUGH[c].w + LONG[c][lv - 1] });
+const NEST = { x: -0.62, z: 0.4 }, PAIL = { x: -1, z: 0.42 };
+const BROOD = { x: -0.06, z: 0.46, step: 0.46, max: 4 }; // ổ ấp: mỗi mẹ một ổ, xếp dọc
 /** Chỗ bẩn trên nền chuồng (ô, tính từ chuồng ra sân). */
 const MESS: [number, number][] = [[-0.3, 1.1], [0.55, 1.35], [0.1, 1.9], [-0.75, 1.7], [0.9, 2.1], [-0.4, 2.4], [0.4, 2.7]];
 
-function trough(p: G, c: Coop) {
-  const t = TROUGH[c], h = t.y + 0.05, wood = c === "chuong_lon" ? "#9a948a" : "#8a5a36", edge = c === "chuong_lon" ? "#b5b0a6" : "#a06e44";
+function trough(p: G, c: Coop, lv: number) {
+  const t = troughOf(c, lv), h = t.y + 0.05, wood = c === "chuong_lon" ? "#9a948a" : "#8a5a36", edge = c === "chuong_lon" ? "#b5b0a6" : "#a06e44";
   box(p, t.w + 0.06, 0.03, t.d + 0.06, wood, 0, 0.015, 0);
   for (const s of [-1, 1]) box(p, t.w + 0.1, h, 0.04, edge, 0, 0, s * (t.d / 2 + 0.03)), box(p, 0.04, h, t.d + 0.06, wood, s * (t.w / 2 + 0.03), 0, 0);
 }
-function meal(p: G, c: Coop) {
-  const t = TROUGH[c];
+function meal(p: G, c: Coop, lv: number) {
+  const t = troughOf(c, lv);
   if (c === "chuong_trau") {
     box(p, t.w, 0.05, t.d, "#5f9a46", 0, t.y - 0.05, 0);
     for (let i = 0; i < 30; i++) blade(p, new THREE.Vector3(((i * 0.381) % 1 - 0.5) * (t.w - 0.1), t.y - 0.01, ((i * 0.617) % 1 - 0.5) * (t.d - 0.08)), i * 2.4, { len: 0.24, wid: 0.035, up: 0.9, droop: 1.2, color: i % 3 ? "#7db354" : "#5f9a46" });
@@ -65,27 +67,28 @@ export const broom = () => proto("choi_tre", (p) => {
 });
 const EGG = (p: G, duck: boolean) => ball(p, 0.036, 0.046, 0.036, duck ? "#d9e4dc" : "#ecc9a2", 0, 0.045, 0);
 
-interface Spot { c: Coop; at: Point; flip: boolean; meal: THREE.Object3D; eggs: THREE.Object3D[]; nests: THREE.Object3D[]; mess: THREE.Object3D[]; milk?: THREE.Object3D }
+interface Spot { c: Coop; lv: number; at: Point; flip: boolean; meal: THREE.Object3D; eggs: THREE.Object3D[]; nests: THREE.Object3D[]; mess: THREE.Object3D[]; milk?: THREE.Object3D }
 
 const drop = (o: THREE.Object3D, from: THREE.Object3D) => (from.remove(o), liveOf(o)?.dispose());
+const seen = new Map<string, Roamer>(); // con nào vừa đứng ở đâu: dựng lại sân (chuồng, nhà lên cấp) thì vẫn ở chỗ đó
 const home0 = (home: Area, h: Herd) => home.id === `nha_${h.lot}`; // đàn vừa chuyển nhà thì ở đây không còn
 
 export class Pens {
   private spots: Spot[] = [];
   private home?: Area;
-  constructor(private root: THREE.Object3D, base: Area, private list: Roamer[], private herd: () => Herd | undefined) {
+  constructor(private root: THREE.Object3D, private base: Area, private list: Roamer[], private herd: () => Herd | undefined) {
     const id = `nha_${herd()?.lot}`;
     this.home = base.id === id ? base : base.plots?.find((p) => p.area.id === id)?.area;
     if (!this.home?.pens) this.home = undefined;
     for (const o of this.home?.objects ?? []) {
-      const c = o.sprite;
-      if (!isCoop(c)) continue;
+      const c = coopOf(o.sprite), lv = Number(/_([23])$/.exec(o.sprite)?.[1] ?? 1);
+      if (!c) continue;
       const g = new THREE.Group(), flip = !!o.flip, put = (m: THREE.Object3D, x: number, z: number, y = 0) => (m.position.set(x, y, z), g.add(m), m);
       g.position.copy(toV(o.x, o.y));
       if (flip) g.rotation.y = Math.PI;
-      const t = TROUGH[c];
-      put(proto(`mang_${c}`, (p) => trough(p, c)), t.x, t.z);
-      const spot: Spot = { c, at: { x: o.x, y: o.y }, flip, meal: put(proto(`thuc_an_${c}`, (p) => meal(p, c)), t.x, t.z), eggs: [], nests: [], mess: MESS.map(([x, z], i) => (put(proto("chuong_ban_do", mess), x, z).rotateY(i * 1.7))) };
+      const t = troughOf(c, lv);
+      put(proto(`mang_${c}_${lv}`, (p) => trough(p, c, lv)), t.x, t.z);
+      const spot: Spot = { c, lv, at: { x: o.x, y: o.y }, flip, meal: put(proto(`thuc_an_${c}_${lv}`, (p) => meal(p, c, lv)), t.x, t.z), eggs: [], nests: [], mess: MESS.map(([x, z], i) => (put(proto("chuong_ban_do", mess), x, z).rotateY(i * 1.7))) };
       if (c === "chuong_ga") {
         put(proto("o_trung", nest), NEST.x, NEST.z);
         for (let i = 0; i < BROOD.max; i++) spot.nests.push(put(proto("o_trung", nest), BROOD.x, BROOD.z + i * BROOD.step));
@@ -114,7 +117,10 @@ export class Pens {
       if (!r) {
         const mom = p.mom && p.k !== "vit" && growth(p) < 0.2 ? list.find((q) => q.pet === p.mom) : undefined; // vừa sinh thì ở ngay cạnh mẹ
         const x = mom ? mom.x + (isCattle(p.k) ? 52 : (Math.random() - 0.5) * 30) : roam.x + Math.random() * roam.w, y = mom ? mom.y + 12 + Math.random() * 14 : roam.y + Math.random() * roam.h;
+        const key = `${this.base.id}:${home.id}:${p.id}`, old = mom ? undefined : seen.get(key);
         r = { a: { kind: "", x, y, roam, speed: SPEED[p.k] }, obj: new THREE.Group(), x, y, tx: x, ty: y, wait: Math.random() * 2500, t: Math.random() * 10, yaw: Math.random() * 6, pet: p.id };
+        if (old) Object.assign(r, { x: old.x, y: old.y, tx: old.x, ty: old.y, yaw: old.yaw });
+        seen.set(key, r);
         list.push(r);
       }
       if (r.a.kind !== kind) {
@@ -171,13 +177,14 @@ export class Pens {
     const s = this.spots.find((q) => q.c === c), h = this.herd();
     if (!s || !h) return;
     this.sync();
-    const t = TROUGH[c], m = s.flip ? -1 : 1;
-    const eat = petsIn(h, c).filter((p) => p.k !== "vit" && !brooding(h, p));
-    eat.forEach((p, i) => {
+    const t = troughOf(c, s.lv), m = s.flip ? -1 : 1;
+    const eat = petsIn(h, c).filter((p) => p.k !== "vit" && !brooding(h, p)), per = { chuong_ga: 8, chuong_lon: 4, chuong_trau: 3 }[c]; // đông quá thì đứng thành hai hàng
+    eat.forEach((p, j) => {
       const r = this.list.find((q) => q.pet === p.id), k = r?.obj.scale.z ?? 1, big = BEAST[p.k].coop === "chuong_ga" ? 0.14 + 0.13 * k : c === "chuong_lon" ? 0.66 * k : 1.1 * k;
       if (!r) return;
-      r.tx = s.at.x + m * (t.x + (eat.length > 1 ? (i / (eat.length - 1) - 0.5) * (c === "chuong_trau" ? 1.42 : Math.max(t.w, eat.length * big * 0.55)) : 0)) * S;
-      r.ty = s.at.y + m * (t.z + (c === "chuong_trau" ? big * 0.8 : big)) * S; // trâu bò cổ ngắn, đứng sát máng
+      const row = Math.floor(j / per), i = j % per, n = Math.min(per, eat.length - row * per);
+      r.tx = s.at.x + m * (t.x + (n > 1 ? (i / (n - 1) - 0.5) * (c === "chuong_trau" ? Math.max(1.42, t.w) : Math.max(t.w, n * big * 0.55)) : 0)) * S;
+      r.ty = s.at.y + m * (t.z + (c === "chuong_trau" ? big * 0.8 : big) + row * big * 1.9) * S; // trâu bò cổ ngắn, đứng sát máng
       r.wait = Math.random() * 400;
       r.rush = true;
       r.face = -m; // tới máng thì quay mặt vào

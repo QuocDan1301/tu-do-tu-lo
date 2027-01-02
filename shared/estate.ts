@@ -65,11 +65,11 @@ export function upgradeCost(e: Estate): Cost | undefined {
   return t && { money: houseWorth(t, e.wide) - houseWorth(e.build!.type, e.wide), go: Math.ceil(BUILD[t].go / 2), cui: Math.ceil(BUILD[t].cui / 2), days: Math.ceil(BUILD[t].days / 2) };
 }
 const BUSY = "Thợ đang xây thêm gian, xong đã";
-const lacking = (k: Kit, c: Cost, have = k.money) => {
+export const lacking = (k: Kit, c: Cost, have = k.money) => {
   const lack = [c.money > have && vnd(c.money - have), c.go > k.bag.go && `${c.go - k.bag.go} gỗ`, c.cui > k.bag.cui && `${c.cui - k.bag.cui} củi`].filter(Boolean);
   return lack.length ? `Còn thiếu ${lack.join(", ")}` : undefined;
 };
-const pay = (k: Kit, c: Cost) => void ((k.money -= c.money), (k.bag.go -= c.go), (k.bag.cui -= c.cui));
+export const pay = (k: Kit, c: Cost) => void ((k.money -= c.money), (k.bag.go -= c.go), (k.bag.cui -= c.cui));
 
 /** Vì sao chưa nối thêm gian được; undefined là được. */
 export function widenProblem(k: Kit, e: Estate, now: number): string | undefined {

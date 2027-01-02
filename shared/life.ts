@@ -8,7 +8,7 @@ import { useOf, type Seat } from "./interact";
 import { homeDecor, isOwnBed, plateOn, spotOn, withFurniture, yawOf } from "./interior";
 import { chance, keeperOf, lateOf, near, standBlock, strides, walkable, type Shift } from "./routine";
 import { MENU } from "./food";
-import { TILE, canStand, isHall, isWing, solidRect, type Area, type Dir, type MapObject, type Npc, type Point, type Rect } from "./world";
+import { TILE, canStand, coopOf, isHall, isWing, solidRect, type Area, type Dir, type MapObject, type Npc, type Point, type Rect } from "./world";
 
 /** nghi: đứng chơi; gap: đứng nói chuyện với ai; xem: xem hàng; chay: trẻ con chạy; lam: làm nghề bằng hai tay; keo: kéo nước, kéo vó. */
 export type Deed = "nghi" | "quet" | "tuoi" | "liem" | "cuoc" | "rai" | "keo" | "lam" | "lau" | "quat" | "xem" | "chay" | "ngoi" | "nam" | "ngu" | "gap";
@@ -179,7 +179,7 @@ function build(area: Area, i: number): Stint[] {
   if (role === "tho" && plot) {
     plot.objects.forEach((o, k) => {
       if (/^dong_(gach|cat)$/.test(o.sprite)) add(`tho:${k}`, o.sprite === "dong_cat" ? "cuoc" : "lam", front(o), 3, [14, 26]);
-      if (o.sprite.startsWith("xay_")) for (const dx of isWing(o.sprite) ? [-24, 24] : [-90, 0, 90]) add(`tho:${k}:${dx}`, "lam", front(o, dx, 26), 2, [14, 26]);
+      if (o.sprite.startsWith("xay_")) for (const dx of coopOf(o.sprite) ? [-58, 58] : isWing(o.sprite) ? [-24, 24] : [-90, 0, 90]) add(`tho:${k}:${dx}`, "lam", front(o, dx, coopOf(o.sprite) ? 52 : 26), 2, [14, 26]);
     });
     return out;
   }

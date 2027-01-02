@@ -5,7 +5,7 @@
 import { gameNow } from "./clock";
 import { did } from "./guide";
 import { decorCount, dropDecor, refitDecor } from "./decor";
-import { dropHerd, herdSize, herdWorth } from "./herd";
+import { dropHerd, herdExtra, herdWorth } from "./herd";
 import * as THREE from "three";
 import { photo } from "./g3d/photo";
 import { buildModel } from "./g3d/models";
@@ -88,9 +88,16 @@ const housePic = (t: HouseType, step = 0, size = 192, wide = 0, add = 0) => {
 };
 const landPic = (n: number) => photo(`lo_dat_${n}`, () => buildModel(`dat_ban_${n}`), { from: [1.2, 1.7, 4.6], at: [0, 0.78, 0] });
 /** Còn bao lâu: giờ trong làng, và phút thật. */
-function leftText(ms: number) {
+export function leftText(ms: number) {
   const h = Math.max(1, Math.ceil(ms / (DAY_MS / 24))), min = Math.max(1, Math.ceil(ms / 60e3));
   return `Còn ${h >= 24 ? `${Math.floor(h / 24)} ngày ${h % 24 ? `${h % 24} giờ ` : ""}` : `${h} giờ `}trong làng (khoảng ${min} phút chơi)`;
+}
+
+/** Dãy giá: tiền, gỗ, củi, số ngày; thứ nào còn thiếu thì đỏ. */
+export function costChips(c: Cost) {
+  const el = Object.assign(document.createElement("div"), { className: "cost" });
+  for (const [s, short] of [[money(c.money), c.money > kit.money], [`${c.go} gỗ`, c.go > kit.bag.go], [`${c.cui} củi`, c.cui > kit.bag.cui], [`Thợ làm ${c.days} ngày`, false]] as [string, boolean][]) el.append(Object.assign(document.createElement("i"), { textContent: s, className: short ? "short" : "" }));
+  return el;
 }
 
 let selling = false;
@@ -117,7 +124,7 @@ export function openEstate(lot: number) {
   const sell = (e: Estate): PanelRow => ({
     img: landPic(lot),
     name: e.build ? "Bán cả nhà lẫn đất" : "Bán lại đất",
-    lines: [`Được ${money(resale(e) + herdWorth())}${herdSize() ? `, tính cả ${herdSize()} con vật nuôi` : ""}`, `Cây đang trồng để lại cho chủ mới, không lấy lại được.${e.build ? " Đồ trong nhà bạn mang theo" : ""}`],
+    lines: [`Được ${money(resale(e) + herdWorth())}${herdExtra()}`, `Cây đang trồng để lại cho chủ mới, không lấy lại được.${e.build ? " Đồ trong nhà bạn mang theo" : ""}`],
     btns: [{
       text: selling ? "Bấm lần nữa để bán" : "Bán", off: sellProblem(e, gameNow()),
       run: () => {
@@ -173,11 +180,6 @@ export function openEstate(lot: number) {
       },
     });
     return { whole: el, img: "", name: "", lines: [], btns: [] };
-  };
-  const costChips = (c: Cost) => {
-    const el = Object.assign(document.createElement("div"), { className: "cost" });
-    for (const [s, short] of [[money(c.money), c.money > kit.money], [`${c.go} gỗ`, c.go > kit.bag.go], [`${c.cui} củi`, c.cui > kit.bag.cui], [`Thợ làm ${c.days} ngày`, false]] as [string, boolean][]) el.append(Object.assign(document.createElement("i"), { textContent: s, className: short ? "short" : "" }));
-    return el;
   };
   /** Hai cách nâng cấp căn nhà đang ở: làm rộng, và lên kiểu nhà kế tiếp. */
   const upgrades = (e: Estate, t: HouseType, wide: number, now: number): PanelRow[] => {

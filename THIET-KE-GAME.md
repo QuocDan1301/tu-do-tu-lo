@@ -327,13 +327,22 @@ Ngày chốt: 03/12/2026
   | Bò | 8.000.000đ | 5 ngày | 4 suất | 1 chai sữa mỗi ngày (260.000đ) | 12.000.000đ | đất rộng |
   | Trâu | 5.600.000đ | 5 ngày | 4 suất | | 8.000.000đ | đất rộng |
 
-  - Chuồng gà vịt chứa 8 con, chuồng lợn 4 con, chuồng trâu bò 3 con.
+  - **Ba cấp chuồng** (bảng `COOP_LV` trong `shared/livestock.ts`, hình `client/src/g3d/coops.ts`), nâng ở bảng chuồng (bấm F ở chuồng nhà mình; chuồng nhà bố mẹ thì không nâng được):
+
+    | Chuồng | Cấp 1 | Cấp 2 | Cấp 3 |
+    |---|---|---|---|
+    | Gà vịt | sàn tre, 8 con | gỗ mái ngói, 12 con (2.000.000đ, 15 gỗ, 10 củi, 1 ngày) | trại hai tầng, 16 con (5.000.000đ, 30 gỗ, 25 củi, 2 ngày) |
+    | Lợn | gạch mộc, 4 con | xây trát vôi, 6 con (5.000.000đ, 15 gỗ, 25 củi, 1 ngày) | trại có quạt, bồn nước, 8 con (11.000.000đ, 20 gỗ, 45 củi, 2 ngày) |
+    | Trâu bò | mái rạ, 3 con | gỗ mái ngói, 4 con (9.000.000đ, 40 gỗ, 30 củi, 2 ngày) | trại có gác rơm, 6 con (20.000.000đ, 60 gỗ, 60 củi, 3 ngày) |
+
+    Theo cấp 1, 2, 3: máng chứa đủ ăn 3, 5, 7 ngày; nền bẩn hết mức sau 3, 4,5, 6 ngày; con lớn giữ được 3, 4, 5 ngày trứng, sữa chưa lấy. Cấp 3 có đèn đêm.
+    Mỗi lần thợ chỉ làm một chuồng; trong lúc làm đàn vẫn ở chuồng, ăn, đẻ như thường. Đổi kiểu nhà thì cấp chuồng giữ nguyên; bán nhà thì thu lại nửa tiền nâng cấp. Dáng chuồng trong sân theo `resettleCoops` (`shared/village.ts`), sprite `chuong_ga_2`, đang làm thì `xay_chuong_ga_1`.
   - Bấm F ở chuồng: có trứng, sữa thì lấy luôn; không thì mở bảng chuồng để đổ máng, xem từng con lớn tới đâu, bán (hai lần bấm).
-  - Thức ăn: cám (25.000đ một bao, 4 suất) con nào cũng ăn. Gà vịt ăn thêm lúa, ngô, rau; lợn ăn rau, su hào, bí đỏ, ngô; trâu bò ăn cỏ cắt trong vườn, ngô. Máng chứa đủ ăn 3 ngày.
+  - Thức ăn: cám (25.000đ một bao, 4 suất) con nào cũng ăn. Gà vịt ăn thêm lúa, ngô, rau; lợn ăn rau, su hào, bí đỏ, ngô; trâu bò ăn cỏ cắt trong vườn, ngô. Máng chuồng cấp 1 chứa đủ ăn 3 ngày.
   - Con vật chỉ lớn, đẻ lúc máng còn thức ăn, tính cả khi thoát game. Hết thức ăn thì đứng chờ, không chết. Mỗi con giữ tối đa 3 ngày trứng, sữa chưa lấy. Chợ bán ra trứng gà 4.500đ, trứng vịt 3.500đ một quả.
   - Trứng, sữa bán cho chú Ba thương lái, bày ở sạp chợ phiên, nấu ở bếp; sữa uống ngay được. Bán nhà thì đàn vật nuôi tính tiền luôn.
   - **Thân thiết** (0 tới 5 tim): vuốt ve (lại gần bấm F, hoặc trong bảng chuồng) mỗi con mỗi ngày một lần được 1 tim; đặt tên lần đầu nửa tim; dọn chuồng cả đàn thêm một phần tư tim. Chuồng bẩn hoặc máng hết thì mỗi ngày mất nửa tim. Đủ 5 tim: trứng, sữa nhanh gấp rưỡi, bán được giá hơn 30%.
-  - **Dọn chuồng:** nền bẩn dần, khoảng 2 ngày thì thành "bẩn quá", trứng sữa chậm còn 70% cho tới khi dọn.
+  - **Dọn chuồng:** nền bẩn dần, khoảng 2 ngày (chuồng cấp 1) thì thành "bẩn quá", trứng sữa chậm còn 70% cho tới khi dọn.
   - **Sinh sản** (cần chuồng còn chỗ; trứng đang ấp và con trong bụng cũng giữ chỗ):
 
     | Con | Cách | Bao lâu | Được |
@@ -345,7 +354,7 @@ Ngày chốt: 03/12/2026
     | Trâu | phối giống 2.800.000đ, từ 2 tim | 3 ngày | 1 nghé |
 
     Đang ấp thì chưa đẻ thêm trứng. Ấp và mang thai chỉ tiến triển lúc máng còn thức ăn. Con non chạy theo mẹ tới khi lớn được hơn nửa.
-  - Chưa có: ốm và thú y, trâu kéo cày, nâng cấp chuồng.
+  - Chưa có: ốm và thú y, trâu kéo cày.
 - **Vào trong nhà:** đứng trước cửa chính ngoài sân, bấm F để vào. Bên trong là gian phòng theo loại nhà; bấm F ở cửa để ra lại sân.
 
   | Nhà | Gian phòng (sàn) | Kiểu |

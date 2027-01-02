@@ -10,7 +10,7 @@ import type { Coop } from "./livestock";
 import { LOT_PRICE, houseOfMine, houseOfSign } from "./homes";
 import { laneGate, signText } from "./lanes";
 import { paddyForSale, paddyMine, paddyPrice } from "./ruong";
-import { BULK, type Area, type Point, type Rect } from "./world";
+import { BULK, coopOf, type Area, type Point, type Rect } from "./world";
 import { vnd } from "./money";
 import { WARES } from "./homeware";
 
@@ -217,7 +217,8 @@ export const WALL_RANGE = 76; // đồ treo tường thường có bàn tủ kê
 const FAR: Record<string, number> = { chuong_ga: 62, chuong_lon: 62, chuong_trau: 62, bu_nhin: 190 }; // bù nhìn đứng giữa ruộng, đứng trên bờ là lay được dây
 /** Cách dùng món đồ `id`; biển và cổng có tên riêng (số lô, tên xóm) thì tự soạn lời. */
 export function useOf(id: string): Use | undefined {
-  if (USES[id]) return USES[id];
+  const known = USES[coopOf(id) ?? id]; // chuồng cấp nào cũng dùng như nhau
+  if (known) return known;
   const lot = houseOfSign(id), arch = laneGate(id), to = signText(id);
   const mine = houseOfMine(id);
   if (lot) return { do: "nha_dat", lot: lot.number, label: `Xem lô đất, ${vnd(LOT_PRICE[lot.land])}` };
@@ -229,7 +230,7 @@ export function useOf(id: string): Use | undefined {
   return to && see("Xem biển", `Đi về phía ${to.left ? "tây" : "đông"} là tới ${to.place}. ${to.note}.`);
 }
 /** Biển đất đọc được từ lối vào; có nhà rồi thì hòm thư phải lại gần, để ra vào cổng không vướng gợi ý. */
-export const rangeOf = (id: string) => FAR[id] ?? (/^ruong_(ban|toi)_/.test(id) ? 64 : id.startsWith("dat_ban_") ? 64 : id.startsWith("dat_nha_") ? (houseOfMine(id)?.mine === "nha" ? 48 : 96) : USE_RANGE);
+export const rangeOf = (id: string) => FAR[coopOf(id) ?? id] ?? (/^ruong_(ban|toi)_/.test(id) ? 64 : id.startsWith("dat_ban_") ? 64 : id.startsWith("dat_nha_") ? (houseOfMine(id)?.mine === "nha" ? 48 : 96) : USE_RANGE);
 
 /** Khoảng cách từ chân tới mép món đồ, có thiên vị món đang quay mặt vào (`face`: góc quay mặt, 0 là nhìn xuống). */
 export function reach(p: Point, face: number, r: Rect): { d: number; score: number } {

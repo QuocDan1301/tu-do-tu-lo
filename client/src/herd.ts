@@ -5,17 +5,18 @@
  */
 import { gameNow } from "./clock";
 import { did } from "./guide";
-import { myEstate } from "./estate";
-import { animalModel, beastModel } from "./g3d/models";
+import { costChips, leftText, myEstate } from "./estate";
+import { animalModel, beastModel, buildModel } from "./g3d/models";
 import { broom } from "./g3d/pens";
 import { photo } from "./g3d/photo";
 import { itemIcon, kit, money, openForge, redrawForge, renderHud, saveKit, toast, type PanelRow } from "./work";
 import { DAY_MS } from "../../shared/calendar";
 import { houseOf } from "../../shared/homes";
 import { PARENTS } from "../../shared/family";
+import { resettleCoops, streetOfHouse } from "../../shared/village";
 import {
-  BEAST, BEASTS, BRAN_PRICE, COOP, DIRTY, HATCH, LIVE_NAME, LIVE_UNIT, LOVE_MATE, MATE, MOM_EGGS, NAME_MAX, PRODUCE_PRICE, advance, brooding, buyPet, canPat, canSweep, cleanHerd, collect, eatPerDay,
-  feed, feedCount, foodLeft, growMs, growth, hatchProblem, hearts, isGrown, mate, mateProblem, newHerd, pace, pat, petProblem, petsIn, readyIn, rename, sellPet, setEgg, sweep, usedIn, waiting, worth,
+  BEAST, BEASTS, BRAN_PRICE, COOP, COOP_LV, COOP_MAX, DIRTY, HATCH, LIVE_NAME, LIVE_UNIT, LOVE_MATE, MATE, MOM_EGGS, NAME_MAX, PRODUCE_PRICE, advance, brooding, buyPet, canPat, canSweep, capOf, cleanHerd, collect, coopBack, coopLook, coopProblem, eatPerDay,
+  feed, feedCount, foodLeft, growMs, growth, hatchProblem, hearts, isGrown, mate, mateProblem, newHerd, nextCoop, pace, pat, petProblem, petsIn, readyIn, rename, sellPet, setEgg, startCoop, sweep, troughDays, usedIn, waiting, worth,
   type Beast, type Coop, type Egg, type Herd, type LiveKey, type Pet,
 } from "../../shared/livestock";
 import { BAG_NAME, unitOf, type BagKey } from "../../shared/tools";
@@ -45,15 +46,30 @@ const homeLand = () => houseOf(myHerd()?.lot ?? 0)?.land;
 /** Đàn đang ở nhà riêng của mình (không phải nhà bố mẹ). */
 const ownHerd = () => (myEstate()?.done ? myHerd() : undefined);
 
-let hooks: { fed: (c: Coop) => void; changed: () => void } = { fed() {}, changed() {} };
-export const makeHerd = (h: typeof hooks) => void (hooks = h);
-/** Bán nhà thì bán luôn cả đàn: được bao nhiêu tiền, và xoá đàn. Đàn ở nhà bố mẹ thì không động tới. */
-export const herdWorth = () => ownHerd()?.pets.reduce((n, p) => n + worth(p), 0) ?? 0;
-export const herdSize = () => ownHerd()?.pets.length ?? 0;
+let hooks: { fed: (c: Coop) => void; changed: () => void; rebuilt: (street: string) => void } = { fed() {}, changed() {}, rebuilt() {} };
+export const makeHerd = (h: typeof hooks) => void ((hooks = h), syncCoops()); // vào game: sân nhà dựng đúng cấp chuồng
+/** Sân nhà dựng theo cấp chuồng hiện giờ; trả về false nếu không có gì đổi. */
+const syncCoops = () => resettleCoops(herd && herd.lot !== PARENTS && herd.lot === myEstate()?.lot ? coopLook(herd, gameNow()) : undefined);
+/** Gọi mỗi giây lúc rảnh tay: thợ làm chuồng thêm một phần hoặc vừa xong thì dựng lại sân. */
+export function coopTick() {
+  if (syncCoops() && herd) hooks.rebuilt(streetOfHouse(herd.lot)!);
+}
+
+/** Bán nhà thì bán luôn cả đàn, thu lại nửa tiền nâng cấp chuồng: được bao nhiêu tiền, và xoá đàn. Đàn ở nhà bố mẹ thì không động tới. */
+export const herdWorth = () => {
+  const h = ownHerd();
+  return h ? h.pets.reduce((n, p) => n + worth(p), coopBack(h)) : 0;
+};
+/** Phần thêm vào câu báo giá lúc bán nhà. */
+export const herdExtra = () => {
+  const h = ownHerd(), got = h ? [h.pets.length && `${h.pets.length} con vật nuôi`, coopBack(h) && "chuồng đã nâng cấp"].filter(Boolean) : [];
+  return got.length ? `, tính cả ${got.join(" và ")}` : "";
+};
 export function dropHerd() {
   if (herd?.lot === PARENTS) return;
   herd = undefined;
   save();
+  syncCoops();
 }
 
 const low = (s: string) => s.toLowerCase();
@@ -65,8 +81,9 @@ let beat = 0, news: string[] = []; // news: chuyện chưa kịp báo vì đang 
 export function herdTick(quiet: boolean) {
   const h = myHerd();
   if (!h) return;
-  const { grown, empty, hatched, born, dirty } = advance(h, gameNow());
-  if (grown.length || empty.length || hatched.length || born.length || ++beat % 20 === 0) save();
+  const { grown, empty, hatched, born, dirty, built } = advance(h, gameNow());
+  if (built.length || grown.length || empty.length || hatched.length || born.length || ++beat % 20 === 0) save();
+  for (const c of built) news.push(`${COOP[c].name} nâng lên cấp ${h.lv[c]} xong rồi! Giờ nuôi được ${capOf(h, c)} con, máng chứa đủ ăn ${troughDays(h, c)} ngày.`);
   const kids = [...hatched, ...born];
   if (kids.length) {
     const kinds = [...new Set(kids.map((p) => p.k))], k = kinds[0], n = kids.length, mom = h.pets.find((p) => p.id === kids[0].mom);
@@ -94,6 +111,11 @@ const petPic = (k: Beast, small: boolean) => {
   const kind = beastModel(k, small ? 0 : 1);
   return photo(`con_${kind}`, () => animalModel(kind), kind.endsWith("_con") ? { from: [0.7, 0.42, 0.95], at: [0, 0.13, 0], fov: 14 } : PIC[k]);
 };
+/** Ảnh chuồng cấp `lv`; `site`: thợ đang làm. */
+const coopPic = (c: Coop, lv: number, site = false) => {
+  const name = `${site ? "xay_" : ""}${c}${site || lv > 1 ? `_${lv}` : ""}`, big = c === "chuong_ga" ? 1 : c === "chuong_lon" ? 1.3 : 1.55;
+  return photo(`anh_${name}`, () => buildModel(name), { from: [3.2 * big, 2.3 * big, 6 * big], at: [0, (lv > 2 ? 1.1 : 0.8) * big, -0.5], fov: lv > 2 ? 23 : 19, size: 192 });
+};
 /** "2 ngày 5 giờ" (giờ trong làng). */
 function span(ms: number) {
   const h = Math.max(1, Math.ceil(ms / (DAY_MS / 24)));
@@ -111,7 +133,7 @@ export function openBreeder(title?: string) {
           img: petPic(b, true), name: s.young,
           lines: [
             `Lớn sau ${s.days} ngày có ăn. ${s.give ? `Mỗi ngày cho ${s.lay} ${LIVE_UNIT[s.give]} ${low(LIVE_NAME[s.give])}, bán được ${money(PRODUCE_PRICE[s.give])} một ${LIVE_UNIT[s.give]}` : "Nuôi lớn để bán"}`,
-            no && !no.startsWith("Còn thiếu") ? no : `${s.name} lớn bán được ${money(s.sell)}. ${COOP[s.coop].name} đang có ${have}/${COOP[s.coop].cap} con`,
+            no && !no.startsWith("Còn thiếu") ? no : `${s.name} lớn bán được ${money(s.sell)}. ${COOP[s.coop].name} đang có ${have}/${h ? capOf(h, s.coop) : COOP[s.coop].cap} con`,
           ],
           btns: [{ text: `Mua ${money(s.cost)}`, gilt: true, off: no, run: () => {
             if (!h || !home || !buyPet(kit, h, home, b)) return;
@@ -247,6 +269,23 @@ export function openCoop(c: Coop) {
       note: kinds.length === 1 ? hatchProblem(kit, h, "ga") : undefined,
     };
   };
+  /** Nâng cấp chuồng: cấp kế tiếp, hoặc thợ đang làm tới đâu. */
+  const upgrade = (): PanelRow[] => {
+    const now = gameNow(), lv = h.lv[c], next = nextCoop(h, c);
+    if (!next?.cost) return [];
+    if (h.lot === PARENTS) return [{ img: coopPic(c, lv + 1), name: "Nâng cấp chuồng", lines: [`Có nhà riêng rồi thì nâng cấp được, nuôi tới ${COOP_LV[c][COOP_MAX - 1].cap} con`], btns: [] }];
+    if (h.job?.c === c) return [{ img: coopPic(c, lv + (coopLook(h, now).late ? 1 : 0), true), name: `Thợ đang làm ${low(next.label)}`, lines: [`Xong thì nuôi được ${next.cap} con. Đàn vẫn ở chuồng, ăn uống như thường`, leftText(h.job.ready - now)], btns: [] }];
+    const no = coopProblem(kit, h, c), keep = c === "chuong_lon" ? "" : c === "chuong_ga" ? ", trứng để dành được lâu hơn" : ", sữa để dành được lâu hơn";
+    return [{
+      img: coopPic(c, lv + 1), name: `Nâng lên ${low(next.label)} (cấp ${lv + 1} trên ${COOP_MAX})`,
+      lines: [next.about, `Nuôi được ${next.cap} con thay vì ${capOf(h, c)}. Máng chứa đủ ăn ${troughDays(h, c, lv + 1)} ngày, nền lâu bẩn hơn${keep}`], extra: costChips(next.cost),
+      btns: [{ text: "Nâng cấp", gilt: true, off: no, run: () => {
+        if (!startCoop(kit, h, c, gameNow())) return;
+        done(`Thợ tới rồi! ${next.cost!.days} ngày nữa là có ${low(next.label)}. Đàn vẫn ở chuồng như thường.`);
+        coopTick();
+      } }],
+    }];
+  };
   const state = (p: Pet) => {
     const s = BEAST[p.k], hungry = h.food[c] <= 0, m = MATE[p.k];
     if (!isGrown(p)) return `Lớn được ${Math.floor(growth(p) * 100)}%, ${hungry ? "đang chờ ăn" : `còn ${span(growMs(p.k) - p.grown)}`}`;
@@ -280,9 +319,9 @@ export function openCoop(c: Coop) {
     else redrawForge();
   };
   openForge({
-    aria: "Chuồng nuôi", title: spec.name,
+    aria: "Chuồng nuôi", title: h.lv[c] > 1 ? `${spec.name}, cấp ${h.lv[c]}` : spec.name,
     lead: "Vuốt ve mỗi ngày, dọn chuồng sạch thì con vật thân với bạn: nhiều trứng sữa hơn, bán được giá hơn. Hết thức ăn thì chúng chờ, không sao cả.",
-    foot: () => `Đang có ${money(kit.money)}. Chuồng đã dùng ${usedIn(h, c)}/${spec.cap} chỗ, mỗi ngày ăn ${eatPerDay(h, c)} suất`,
+    foot: () => `Đang có ${money(kit.money)}. Chuồng đã dùng ${usedIn(h, c)}/${capOf(h, c)} chỗ, mỗi ngày ăn ${eatPerDay(h, c)} suất`,
     rows: () => {
       const pets = petsIn(h, c).map((p): PanelRow => {
         const s = BEAST[p.k], big = isGrown(p), who = callOf(h, p), m = MATE[p.k], mom = h.pets.find((q) => q.id === p.mom), noMate = m && big ? mateProblem(kit, h, p) : undefined;
@@ -309,7 +348,7 @@ export function openCoop(c: Coop) {
         };
       });
       const empty: PanelRow = { img: petPic(BEASTS.find((b) => BEAST[b].coop === c)!, true), name: "Chuồng còn trống", lines: ["Mua con giống ở quầy chú Năm, phía nam chợ làng"], btns: [] };
-      return pets.length ? [trough(), floor(), ...(c === "chuong_ga" ? [nest()] : []), ...pets] : [empty];
+      return pets.length ? [trough(), floor(), ...(c === "chuong_ga" ? [nest()] : []), ...upgrade(), ...pets] : [empty, ...upgrade()];
     },
   });
 }

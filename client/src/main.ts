@@ -56,8 +56,7 @@ import { Interact, type Thing } from "./interact";
 import { closeTua, isTuaOpen, makeTua, toggleTua } from "./timeskip";
 import { closeTravel, isTravelOpen, makeTravel, openTravel, toggleTravel, type Spot } from "./travel";
 import { Pens, type Roamer } from "./g3d/pens";
-import { coopLabel, herdBeat, herdTick, makeHerd, myHerd, openBreeder, patPet, petLabel, pattable, useCoop } from "./herd";
-import { isCoop } from "../../shared/livestock";
+import { coopLabel, herdBeat, coopTick, herdTick, makeHerd, myHerd, openBreeder, patPet, petLabel, pattable, useCoop } from "./herd";
 import { makeFields, openFields } from "./ruong";
 import { furnished } from "./decor";
 import { estateBeat, estateTick, makeEstate, myEstate, openEstate } from "./estate";
@@ -87,7 +86,7 @@ import { EASE, Stage, angDiff, turnTo } from "./g3d/stage";
 import { Work } from "./g3d/work3d";
 import type { Sale } from "../../shared/stall";
 import { TOOL_IDS } from "../../shared/tools";
-import { WALK_SPEED, RUN_SPEED, isHall, move, canStand, doorAt, exitAt, type Animal, type Area, type Door, type Point } from "../../shared/world";
+import { WALK_SPEED, RUN_SPEED, coopOf, isHall, move, canStand, doorAt, exitAt, type Animal, type Area, type Door, type Point } from "../../shared/world";
 import { awardsOf } from "../../shared/study";
 import { plotAt, sourceOf } from "../../shared/placed";
 import { Trip } from "./tapgo";
@@ -324,7 +323,7 @@ class World {
       dressUp,
       estate: openEstate,
       fields: openFields,
-      coop: (area, sprite) => (isCoop(sprite) && area === `nha_${myHerd()?.lot}` ? sprite : undefined),
+      coop: (area, sprite) => (area === `nha_${myHerd()?.lot}` ? coopOf(sprite) : undefined),
       coopLabel,
       useCoop: (c) => {
         const got = useCoop(c);
@@ -1634,7 +1633,7 @@ function begin() {
     opened: () => (closePanels(), closeTravel()), cancel: () => current?.cab.cancel(),
   });
   // đất vừa mua, thợ làm thêm một phần: chỉ dựng lại khi đang đứng ở xóm đó
-  makeHerd({ fed: (c) => current?.pens.gather(c), changed: () => current?.pens.sync() });
+  makeHerd({ fed: (c) => current?.pens.gather(c), changed: () => current?.pens.sync(), rebuilt: (street) => current?.area.id === street && rebuild() });
   makeHospital({ bed: () => current?.things.toBed() });
   makeSick();
   makeWedding(() => panelOpen() || !current || current.leaving || current.faint.on || hush > 0);
@@ -1645,7 +1644,7 @@ function begin() {
     herdTick(panelOpen());
     current?.pens.sync();
     if (panelOpen()) return void (estateBeat(), herdBeat());
-    if (current?.calm) estateTick();
+    if (current?.calm) estateTick(), coopTick();
   }, 1000);
   $("clock").addEventListener("click", closeTravel);
   $("book-close").addEventListener("click", closeBook);

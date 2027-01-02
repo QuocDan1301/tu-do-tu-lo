@@ -19,6 +19,7 @@ import * as vuon from "./garden";
 import { bangBenXe, barie, bienNgaTu, buNhin, choiRuong, nhaXe, xeKhach } from "./places";
 import { banCoGiao, banHocTro, bongDa, cayPhuong, chauLop, congTruong, khungThanh, trongTruong, truongHoc, tuSach, tuongLop, tuongTruong, tuongTruongDoc } from "./school";
 import { wingModels } from "./wings";
+import { coopModels } from "./coops";
 import { nhaCapBon, nhaChuL, nhaHaiTang, nhaMaiBang, nhaSan, nhaVuon, noc, thanHaiTang } from "./houses";
 import { brickPile, footing, namePost, sandPile, site } from "./site";
 import { HOUSE_TYPES, LOT_PRICE, houseOfGate, houseOfMine, houseOfSign, type House, type HouseType } from "../../../shared/homes";
@@ -909,7 +910,7 @@ const BUILD: Record<string, (p: G, xa?: boolean) => void> = {
   nha_cap_bon: (p) => nhaCapBon(p), nha_san: (p) => nhaSan(p), nha_mai_bang: (p) => nhaMaiBang(p), nha_chu_l: (p) => nhaChuL(p), nha_hai_tang: (p) => nhaHaiTang(p), than_hai_tang: (p) => thanHaiTang(p, true), noc_hai_tang: noc, nha_vuon: (p) => nhaVuon(p),
   lo_ren: loRen, hang_rao: hangRao, rao_doc: raoDoc,
   cay_cau: cayCau, cay_chuoi: cayChuoi, cay_buoi: cayBuoi, cay_da: cayDa, dong_rom: dongRom, chum_nuoc: (p) => chum(p), gieng, xe_may: (p) => xeMay(p), xe_dap: xeDap,
-  chuong_ga: chuongGa, chuong_lon: chuongLon, chuong_trau: chuongTrau, nha_long_cho: (p) => nhaLongCho(p), nha_long_kho: (p) => nhaLongCho(p, "HÀNG KHÔ"), cong_cho: congCho,
+  ...coopModels({ chuong_ga: chuongGa, chuong_lon: chuongLon, chuong_trau: chuongTrau }), nha_long_cho: (p) => nhaLongCho(p), nha_long_kho: (p) => nhaLongCho(p, "HÀNG KHÔ"), cong_cho: congCho,
   dinh_lang: dinhLang, nha_van_hoa: nhaVanHoa, cot_co: cotCo, cot_den: cotDen, co_hoi: coHoi, bang_tin: bangTin, ghe_da: gheDa, bon_hoa: bonHoa, lu_huong: luHuong, bien_trung_tam: bienTrungTam,
   bien_nga_tu: (p) => bienNgaTu(p), choi_ruong: (p) => choiRuong(p), bu_nhin: (p) => buNhin(p), nha_xe: (p) => nhaXe(p), barie: (p) => barie(p), bang_ben_xe: (p) => bangBenXe(p),
   xe_khach: (p) => xeKhach(p, "#cf4334", "#f0c33c"), xe_khach_xanh: (p) => xeKhach(p, "#2f7fa8", "#f0c33c"),

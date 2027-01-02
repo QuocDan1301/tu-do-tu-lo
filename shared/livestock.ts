@@ -3,14 +3,18 @@
  * Con vật chỉ lớn và đẻ trong lúc máng còn thức ăn. Hết thức ăn thì đứng yên chờ, không gầy đi, không chết.
  * Chăm sóc: vuốt ve mỗi ngày một lần, đặt tên, dọn chuồng thì con vật thân với chủ, cho nhiều trứng sữa hơn, bán được giá hơn; chuồng bẩn, để đói thì bớt thân.
  * Sinh sản: gà vịt mái ấp trứng trong ổ, lợn bò trâu phối giống rồi mang thai; con non chạy theo mẹ.
+ * Nâng cấp: từng chuồng lên được tới cấp 3, nuôi nhiều con hơn, máng chứa lâu hơn, nền lâu bẩn hơn. Chỉ ở chuồng nhà mình, mỗi lần thợ làm một chuồng.
  * Không phụ thuộc trình duyệt: server sau này kiểm tra lại đúng các hàm này.
  */
 import { DAY_MS } from "./calendar";
 import type { Land } from "./homes";
 import type { BagKey, Kit } from "./tools";
 import { vnd } from "./money";
+import { lacking, pay, type Cost } from "./estate";
+import { PARENTS } from "./family";
+import { coopOf, type Coop, type CoopLook } from "./world";
 
-export type Coop = "chuong_ga" | "chuong_lon" | "chuong_trau";
+export type { Coop } from "./world";
 export type Beast = "ga" | "vit" | "lon" | "bo" | "trau";
 export type LiveKey = "trung_ga" | "trung_vit" | "sua" | "cam";
 /** Món có được nhờ nuôi con vật (bán cho thương lái), và cám mua ở quầy con giống. */
@@ -32,27 +36,44 @@ export const BEAST: Record<Beast, { name: string; young: string; coop: Coop; cos
   trau: { name: "Trâu", young: "Nghé", coop: "chuong_trau", cost: 5600, days: 5, sell: 8000, eat: 4 },
 };
 export const BEASTS = Object.keys(BEAST) as Beast[];
-/** Mỗi chuồng nuôi được mấy con, và ăn được những gì (một món tính là mấy suất). */
+/** Mỗi chuồng lúc đầu nuôi được mấy con (lên cấp thì theo `COOP_LV`), và ăn được những gì (một món tính là mấy suất). */
 export const COOP: Record<Coop, { name: string; cap: number; food: Partial<Record<BagKey, number>> }> = {
   chuong_ga: { name: "Chuồng gà vịt", cap: 8, food: { cam: 4, lua: 4, ngo: 3, rau_muong: 2, cai_ngot: 2, cai_xanh: 2, xa_lach: 2, bap_cai: 2 } },
   chuong_lon: { name: "Chuồng lợn", cap: 4, food: { cam: 4, rau_muong: 2, cai_ngot: 3, cai_xanh: 3, bap_cai: 3, khoai_lang: 3, khoai_mon: 4, su_hao: 2, ngo: 3, bi_do: 2, bi_xanh: 2, chuoi: 2 } },
   chuong_trau: { name: "Chuồng trâu bò", cap: 3, food: { co: 1, cam: 4, ngo: 3 } },
 };
 export const COOPS = Object.keys(COOP) as Coop[];
-export const isCoop = (id: string): id is Coop => id in COOP;
+export { coopOf };
 /** Nhà nào có chuồng gì; vịt cần thêm ao. */
 const HAS: Record<Land, Coop[]> = { nho: ["chuong_ga"], vua: ["chuong_ga", "chuong_lon"], rong: COOPS };
-/** Máng chứa đủ ăn mấy ngày; con lớn giữ được tối đa mấy phần trứng, sữa chưa lấy. */
-export const TROUGH_DAYS = 3;
-const HOLD = 3;
+/** Từng cấp chuồng. `cap`: nuôi được mấy con; `cost`: công lên cấp này từ cấp dưới. */
+export const COOP_MAX = 3;
+export const COOP_LV: Record<Coop, { label: string; about: string; cap: number; cost?: Cost }[]> = {
+  chuong_ga: [
+    { label: "Chuồng sàn tre", about: "Sàn tre, mái rơm", cap: COOP.chuong_ga.cap },
+    { label: "Chuồng gỗ mái ngói", about: "Vách gỗ sơn, cửa lưới, mái ngói đỏ", cap: 12, cost: { money: 2000, go: 15, cui: 10, days: 1 } },
+    { label: "Trại gà hai tầng", about: "Móng gạch, hai tầng ổ, có đèn sưởi và lỗ thông gió trên nóc", cap: 16, cost: { money: 5000, go: 30, cui: 25, days: 2 } },
+  ],
+  chuong_lon: [
+    { label: "Chuồng gạch", about: "Gạch mộc, mái ngói thấp", cap: COOP.chuong_lon.cap },
+    { label: "Chuồng xây", about: "Tường trát vôi, cửa sắt, mái ngói cao thoáng", cap: 6, cost: { money: 5000, go: 15, cui: 25, days: 1 } },
+    { label: "Trại lợn", about: "Tường ốp gạch men, mái tôn, có quạt thông gió và bồn nước", cap: 8, cost: { money: 11000, go: 20, cui: 45, days: 2 } },
+  ],
+  chuong_trau: [
+    { label: "Chuồng mái rạ", about: "Cột gỗ, mái rạ, ba mặt thưng ván", cap: COOP.chuong_trau.cap },
+    { label: "Chuồng gỗ mái ngói", about: "Cột kê đá, vách ván kín gió, mái ngói", cap: 4, cost: { money: 9000, go: 40, cui: 30, days: 2 } },
+    { label: "Trại trâu bò", about: "Tường xây, mái tôn xanh, gác chứa rơm và đèn đêm", cap: 6, cost: { money: 20000, go: 60, cui: 60, days: 3 } },
+  ],
+};
+/** Theo cấp chuồng 1, 2, 3: máng chứa đủ ăn mấy ngày; mấy ngày thì nền bẩn hết mức; con lớn giữ được tối đa mấy phần trứng, sữa chưa lấy. */
+const TROUGH_DAYS = [3, 5, 7], DIRT_DAYS = [3, 4.5, 6], HOLD = [3, 4, 5];
 
 /** Thân tới mức này trở lên mới cho phối giống; mỗi 20 điểm là một trái tim. */
 export const LOVE_MATE = 40;
 export const hearts = (p: Pet) => Math.floor(p.love / 20);
 const PAT = 20, NAMED = 10, SWEPT = 5, SULK = 10; // vuốt ve, đặt tên lần đầu, dọn chuồng thì thân thêm; bẩn hoặc đói thì mỗi ngày bớt đi
-/** Nền chuồng bẩn dần trong lúc có ăn, ba ngày thì bẩn hết mức; từ `DIRTY` trở lên thì trứng, sữa ra chậm. */
+/** Nền chuồng bẩn dần trong lúc có ăn; từ `DIRTY` trở lên thì trứng, sữa ra chậm. */
 export const DIRTY = 0.65;
-const DIRT_DAYS = 3;
 /** Ấp trứng: mấy ngày thì nở, mỗi mẹ ấp được mấy quả. */
 export const HATCH: Record<"ga" | "vit", number> = { ga: 1, vit: 1.5 };
 export const MOM_EGGS = 3;
@@ -65,9 +86,10 @@ export const MATE: Partial<Record<Beast, { cost: number; days: number; litter: [
 export type Egg = { k: "ga" | "vit"; mom: number; t: number }; // t: đã ấp được bao lâu (ms, chỉ tính lúc có ăn)
 
 /** `love`: thân với chủ (0 tới 100); `pat`: ngày vuốt ve gần nhất; `mom`: con của con nào; `preg`: đã mang thai được bao lâu (ms).
+ * `lv`: chuồng đang ở cấp mấy; `job`: thợ đang nâng cấp chuồng nào, từ lúc nào tới lúc nào.
  * `grown`: đã lớn được bao lâu (ms, chỉ tính lúc có ăn); `prog`: phần trứng, sữa tới đang được bao lâu; `ready`: đã xong mấy phần. */
 export interface Pet { id: number; k: Beast; grown: number; prog: number; ready: number; love: number; pat: number; name?: string; mom?: number; preg?: number }
-export interface Herd { lot: number; pets: Pet[]; eggs: Egg[]; food: Record<Coop, number>; dirt: Record<Coop, number>; at: number; next: number }
+export interface Herd { lot: number; pets: Pet[]; eggs: Egg[]; food: Record<Coop, number>; dirt: Record<Coop, number>; lv: Record<Coop, number>; job?: { c: Coop; from: number; ready: number }; at: number; next: number }
 
 export const growMs = (k: Beast) => BEAST[k].days * DAY_MS;
 export const isGrown = (p: Pet) => p.grown >= growMs(p.k);
@@ -77,7 +99,11 @@ export const eatPerDay = (h: Herd, c: Coop) => petsIn(h, c).reduce((n, p) => n +
 
 const none = (): Record<Coop, number> => ({ chuong_ga: 0, chuong_lon: 0, chuong_trau: 0 });
 /** Chuồng mới còn trống, người chơi tự mua con giống. */
-export const newHerd = (lot: number, now: number): Herd => ({ lot, pets: [], eggs: [], food: none(), dirt: none(), at: now, next: 1 });
+export const newHerd = (lot: number, now: number): Herd => ({ lot, pets: [], eggs: [], food: none(), dirt: none(), lv: { chuong_ga: 1, chuong_lon: 1, chuong_trau: 1 }, at: now, next: 1 });
+/** Chuồng hiện nuôi được mấy con; máng chứa đủ mấy ngày. */
+export const capOf = (h: Herd, c: Coop) => COOP_LV[c][h.lv[c] - 1].cap;
+export const troughDays = (h: Herd, c: Coop, lv = h.lv[c]) => TROUGH_DAYS[lv - 1];
+const holdOf = (h: Herd, c: Coop) => HOLD[h.lv[c] - 1];
 const born = (h: Herd, k: Beast, mom?: number): Pet => {
   const p: Pet = { id: h.next++, k, grown: 0, prog: 0, ready: 0, love: 0, pat: 0, ...(mom ? { mom } : {}) };
   h.pets.push(p);
@@ -90,16 +116,18 @@ const add = (p: Pet, n: number) => (p.love = Math.max(0, Math.min(100, p.love + 
 /** Mỗi ngày cho mấy phần trứng, sữa: thân thì nhanh hơn, tối đa gấp rưỡi; chuồng bẩn thì chậm lại. */
 export const pace = (h: Herd, p: Pet) => (1 + p.love / 200) * (h.dirt[BEAST[p.k].coop] >= DIRTY ? 0.7 : 1);
 
-export interface News { grown: Pet[]; empty: Coop[]; hatched: Pet[]; born: Pet[]; dirty: Coop[] }
+export interface News { grown: Pet[]; empty: Coop[]; hatched: Pet[]; born: Pet[]; dirty: Coop[]; built: Coop[] }
 const HOUR = DAY_MS / 24, LONGEST = 60 * DAY_MS;
 /** Cho thời gian trôi tới `now`, từng giờ một để chơi liền hay bỏ đi lâu cũng ra như nhau. Trả về những chuyện vừa xảy ra. */
 export function advance(h: Herd, now: number): News {
-  const out: News = { grown: [], empty: [], hatched: [], born: [], dirty: [] };
+  const out: News = { grown: [], empty: [], hatched: [], born: [], dirty: [], built: [] };
   h.at = Math.max(h.at, now - LONGEST); // bỏ đi quá lâu: máng đã hết từ lâu, phần đầu không có gì xảy ra
+  finishCoop(h, out);
   while (h.at < now) {
-    const end = Math.min(now, (Math.floor(h.at / HOUR) + 1) * HOUR);
+    const end = Math.min(now, (Math.floor(h.at / HOUR) + 1) * HOUR, h.job?.ready ?? Infinity); // thợ xong giữa chừng thì từ đó tính theo chuồng mới
     pass(h, end - h.at, out);
     h.at = end;
+    finishCoop(h, out);
   }
   return out;
 }
@@ -107,12 +135,12 @@ function pass(h: Herd, dt: number, out: News) {
   for (const c of COOPS) {
     const pets = petsIn(h, c), rate = eatPerDay(h, c);
     if (!pets.length) continue;
-    const lasts = (h.food[c] / rate) * DAY_MS, fed = Math.min(dt, lasts), was = h.dirt[c], foul = was >= DIRTY;
+    const lasts = (h.food[c] / rate) * DAY_MS, fed = Math.min(dt, lasts), was = h.dirt[c], foul = was >= DIRTY, hold = holdOf(h, c);
     const speeds = pets.map((p) => pace(h, p));
     if (h.food[c] > 0) {
       h.food[c] = dt >= lasts ? 0 : h.food[c] - (fed / DAY_MS) * rate;
       if (!h.food[c]) out.empty.push(c);
-      h.dirt[c] = Math.min(1, was + fed / (DIRT_DAYS * DAY_MS));
+      h.dirt[c] = Math.min(1, was + fed / (DIRT_DAYS[h.lv[c] - 1] * DAY_MS));
       if (!foul && h.dirt[c] >= DIRTY) out.dirty.push(c);
     }
     const sulk = (SULK * (foul ? dt : dt - fed)) / DAY_MS;
@@ -124,14 +152,14 @@ function pass(h: Herd, dt: number, out: News) {
       if (need && rest >= 0) out.grown.push(p);
       if (p.preg !== undefined && mate && (p.preg += fed) >= mate.days * DAY_MS) {
         delete p.preg;
-        const room = COOP[c].cap - usedIn(h, c);
+        const room = capOf(h, c) - usedIn(h, c);
         for (let n = Math.min(room, mate.litter[p.love >= 80 ? 1 : 0]); n > 0; n--) out.born.push(born(h, p.k, p.id));
       }
-      if (rest <= 0 || !give || p.ready >= HOLD || brooding(h, p)) return; // đang ấp thì thôi đẻ
+      if (rest <= 0 || !give || p.ready >= hold || brooding(h, p)) return; // đang ấp thì thôi đẻ
       p.prog += rest * speeds[i];
-      const n = Math.min(HOLD - p.ready, Math.floor(p.prog / DAY_MS));
+      const n = Math.min(hold - p.ready, Math.floor(p.prog / DAY_MS));
       p.ready += n;
-      p.prog = p.ready >= HOLD ? 0 : p.prog - n * DAY_MS;
+      p.prog = p.ready >= hold ? 0 : p.prog - n * DAY_MS;
     });
     if (c === "chuong_ga" && fed)
       for (const e of [...h.eggs]) {
@@ -141,6 +169,34 @@ function pass(h: Herd, dt: number, out: News) {
       }
   }
 }
+
+// ---------------------------------------------------------------- NÂNG CẤP CHUỒNG
+function finishCoop(h: Herd, out: News) {
+  if (!h.job || h.at < h.job.ready) return;
+  h.lv[h.job.c] = Math.min(COOP_MAX, h.lv[h.job.c] + 1);
+  out.built.push(h.job.c);
+  delete h.job;
+}
+/** Cấp kế tiếp của chuồng; đang ở cấp cao nhất thì không có. */
+export const nextCoop = (h: Herd, c: Coop) => COOP_LV[c][h.lv[c]];
+/** Vì sao chưa nâng cấp chuồng `c` được; undefined là được. */
+export function coopProblem(k: Kit, h: Herd, c: Coop): string | undefined {
+  if (h.lot === PARENTS) return "Có nhà riêng rồi mới nâng cấp được";
+  if (h.job) return h.job.c === c ? "Thợ đang làm chuồng này" : `Thợ đang làm ${COOP[h.job.c].name.toLowerCase()}, xong đã`;
+  const cost = nextCoop(h, c)?.cost;
+  return cost ? lacking(k, cost) : "Chuồng đã ở cấp cao nhất";
+}
+export function startCoop(k: Kit, h: Herd, c: Coop, now: number): boolean {
+  if (coopProblem(k, h, c)) return false;
+  const cost = nextCoop(h, c).cost!;
+  pay(k, cost);
+  h.job = { c, from: now, ready: now + cost.days * DAY_MS };
+  return true;
+}
+/** Bán nhà thì thu lại nửa tiền đã bỏ ra nâng cấp chuồng (kể cả chuồng thợ đang làm). */
+export const coopBack = (h: Herd) => COOPS.reduce((n, c) => n + COOP_LV[c].slice(1, h.lv[c] + (h.job?.c === c ? 1 : 0)).reduce((m, l) => m + l.cost!.money, 0), 0) / 2;
+/** Dáng chuồng hiện giờ để dựng sân nhà: nửa đầu thợ bắc giàn quanh chuồng cũ, nửa sau chuồng mới thành hình. */
+export const coopLook = (h: Herd, now: number): CoopLook => ({ lot: h.lot, lv: { ...h.lv }, ...(h.job ? { site: h.job.c, late: now - h.job.from >= (h.job.ready - h.job.from) / 2 } : {}) });
 
 // ---------------------------------------------------------------- CHĂM SÓC
 const dayOf = (now: number) => Math.floor(now / DAY_MS) + 1;
@@ -181,7 +237,7 @@ const momFor = (h: Herd, k: Egg["k"]) => {
 export function hatchProblem(k: Kit, h: Herd, e: Egg["k"]): string | undefined {
   if (!h.pets.some((p) => p.k === e && isGrown(p))) return e === "ga" ? "Cần một con gà mái đã lớn để ấp" : "Cần một con vịt mái đã lớn để ấp";
   if (!momFor(h, e)) return `Mỗi mẹ chỉ ấp được ${MOM_EGGS} quả một lần`;
-  if (usedIn(h, "chuong_ga") >= COOP.chuong_ga.cap) return "Chuồng không còn chỗ cho con non";
+  if (usedIn(h, "chuong_ga") >= capOf(h, "chuong_ga")) return "Chuồng không còn chỗ cho con non";
   return k.bag[BEAST[e].give!] ? undefined : `Chưa có ${LIVE_NAME[BEAST[e].give!].toLowerCase()} trong túi`;
 }
 export function setEgg(k: Kit, h: Herd, e: Egg["k"]): Pet | undefined {
@@ -197,7 +253,7 @@ export function mateProblem(k: Kit, h: Herd, p: Pet): string | undefined {
   if (!m || !isGrown(p)) return "Phải lớn đã";
   if (p.preg !== undefined) return "Đang mang thai";
   if (p.love < LOVE_MATE) return `Cần thân ${LOVE_MATE / 20} tim trở lên, vuốt ve mỗi ngày nhé`;
-  if (usedIn(h, c) >= COOP[c].cap) return "Chuồng không còn chỗ cho con non";
+  if (usedIn(h, c) >= capOf(h, c)) return "Chuồng không còn chỗ cho con non";
   return k.money < m.cost ? `Còn thiếu ${vnd(m.cost - k.money)}` : undefined;
 }
 export function mate(k: Kit, h: Herd, p: Pet): boolean {
@@ -211,13 +267,13 @@ export function mate(k: Kit, h: Herd, p: Pet): boolean {
 export const foodLeft = (h: Herd, c: Coop) => (eatPerDay(h, c) ? (h.food[c] / eatPerDay(h, c)) * DAY_MS : 0);
 /** Máng đang vơi: đổ thêm được mấy `item` (không vượt quá số đang có). */
 export function feedCount(k: Kit, h: Herd, c: Coop, item: BagKey): number {
-  const worth = COOP[c].food[item] ?? 0, room = eatPerDay(h, c) * TROUGH_DAYS - h.food[c];
+  const worth = COOP[c].food[item] ?? 0, room = eatPerDay(h, c) * troughDays(h, c) - h.food[c];
   return worth && room > 0.5 ? Math.min(k.bag[item], Math.ceil(room / worth)) : 0;
 }
 export function feed(k: Kit, h: Herd, c: Coop, item: BagKey): number {
   const n = feedCount(k, h, c, item);
   k.bag[item] -= n;
-  h.food[c] = Math.min(h.food[c] + n * (COOP[c].food[item] ?? 0), Math.max(h.food[c], eatPerDay(h, c) * TROUGH_DAYS));
+  h.food[c] = Math.min(h.food[c] + n * (COOP[c].food[item] ?? 0), Math.max(h.food[c], eatPerDay(h, c) * troughDays(h, c)));
   return n;
 }
 
@@ -239,10 +295,11 @@ export function collect(k: Kit, h: Herd, c: Coop): Partial<Record<LiveKey, numbe
 /** Vì sao chưa mua được con giống; undefined là mua được. `home`: cỡ đất của người chơi (chưa có nhà thì không truyền). */
 export function petProblem(k: Kit, h: Herd | undefined, home: Land | undefined, b: Beast): string | undefined {
   const s = BEAST[b], room = COOP[s.coop];
+  const more = h && h.lot !== PARENTS && nextCoop(h, s.coop) ? ". Bấm F ở chuồng để nâng cấp" : "";
   if (!home || !h) return "Cần có nhà với chuồng trại đã";
   if (!HAS[home].includes(s.coop)) return s.coop === "chuong_lon" ? "Chuồng lợn cần lô đất vừa hoặc đất rộng" : "Chuồng trâu bò cần lô đất rộng";
   if (b === "vit" && home === "nho") return "Vịt cần có ao, lô đất nhỏ không có ao";
-  if (usedIn(h, s.coop) >= room.cap) return petsIn(h, s.coop).length >= room.cap ? `${room.name} đã đủ ${room.cap} con` : `${room.name} đang để dành chỗ cho con sắp ra đời`;
+  if (usedIn(h, s.coop) >= capOf(h, s.coop)) return petsIn(h, s.coop).length >= capOf(h, s.coop) ? `${room.name} đã đủ ${capOf(h, s.coop)} con${more}` : `${room.name} đang để dành chỗ cho con sắp ra đời${more}`;
   return k.money < s.cost ? `Còn thiếu ${vnd(s.cost - k.money)}` : undefined;
 }
 export function buyPet(k: Kit, h: Herd, home: Land, b: Beast): Pet | undefined {
@@ -277,11 +334,16 @@ export function cleanHerd(raw: unknown, now: number): Herd | undefined {
   if (!r || !Number.isInteger(r.lot) || !Array.isArray(r.pets)) return undefined;
   const num = (v: unknown, hi: number) => (Number.isFinite(v) ? Math.max(0, Math.min(hi, v as number)) : 0);
   const h = newHerd(r.lot, Math.min(now, num(r.at, 1e15) || now)), ids = new Map<number, number>(); // số cũ sang số mới
+  if (h.lot !== PARENTS) {
+    for (const c of COOPS) h.lv[c] = Math.max(1, Math.min(COOP_MAX, Math.floor(Number(r.lv?.[c])) || 1));
+    const j = r.job, from = Number(j?.from), ready = Number(j?.ready);
+    if (j && j.c in COOP && ready > from && h.lv[j.c] < COOP_MAX) h.job = { c: j.c, from, ready };
+  }
   for (const p of r.pets) {
-    if (!p || !(p.k in BEAST) || petsIn(h, BEAST[p.k].coop).length >= COOP[BEAST[p.k].coop].cap) continue;
+    if (!p || !(p.k in BEAST) || petsIn(h, BEAST[p.k].coop).length >= capOf(h, BEAST[p.k].coop)) continue;
     const q = born(h, p.k), name = cleanName(p.name);
     if (Number.isInteger(p.id)) ids.set(p.id, q.id);
-    Object.assign(q, { grown: num(p.grown, growMs(p.k)), prog: num(p.prog, DAY_MS), ready: BEAST[p.k].give ? Math.floor(num(p.ready, HOLD)) : 0, love: num(p.love, 100), pat: Math.floor(num(p.pat, 1e9)) });
+    Object.assign(q, { grown: num(p.grown, growMs(p.k)), prog: num(p.prog, DAY_MS), ready: BEAST[p.k].give ? Math.floor(num(p.ready, holdOf(h, BEAST[p.k].coop))) : 0, love: num(p.love, 100), pat: Math.floor(num(p.pat, 1e9)) });
     if (name) q.name = name;
     if (Number.isInteger(p.mom)) q.mom = p.mom;
     if (MATE[p.k] && isGrown(q) && Number.isFinite(p.preg)) q.preg = num(p.preg, MATE[p.k]!.days * DAY_MS);
@@ -289,9 +351,9 @@ export function cleanHerd(raw: unknown, now: number): Herd | undefined {
   for (const q of h.pets) if (q.mom !== undefined && !(q.mom = ids.get(q.mom))) delete q.mom;
   for (const e of Array.isArray(r.eggs) ? r.eggs : []) {
     const mom = h.pets.find((p) => p.id === ids.get(e?.mom) && p.k === e.k && isGrown(p));
-    if (mom && (e.k === "ga" || e.k === "vit") && usedIn(h, "chuong_ga") < COOP.chuong_ga.cap) h.eggs.push({ k: e.k, mom: mom.id, t: num(e.t, HATCH[e.k] * DAY_MS) });
+    if (mom && (e.k === "ga" || e.k === "vit") && usedIn(h, "chuong_ga") < capOf(h, "chuong_ga")) h.eggs.push({ k: e.k, mom: mom.id, t: num(e.t, HATCH[e.k] * DAY_MS) });
   }
   for (const c of COOPS) h.dirt[c] = num(r.dirt?.[c], 1);
-  for (const c of COOPS) h.food[c] = num(r.food?.[c], eatPerDay(h, c) * TROUGH_DAYS);
+  for (const c of COOPS) h.food[c] = num(r.food?.[c], eatPerDay(h, c) * troughDays(h, c));
   return h;
 }

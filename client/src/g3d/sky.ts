@@ -48,7 +48,7 @@ const GREY = { dayTop: hex("#93a2b0"), dayLow: hex("#c6d0d4"), nightTop: hex("#1
 // ---------------------------------------------------------------- đèn
 /** Chỗ có đèn trên từng vật thể (so với chân đế): sáng khi trời tối. */
 const LAMPS: Record<string, [number, number, number, string?][]> = {
-  cot_den: [[0, 2.5, 0.5]],
+  cot_den: [[0, 2.5, 0.5]], chuong_ga_3: [[0, 1.4, 0.55, "#d9a561"]], chuong_lon_3: [[0.24, 1.5, 0.9, "#a87a44"]], chuong_trau_3: [[0, 1.75, 0.7, "#d9a561"]],
   hai_dang: [[0, 6.2, -0.4, "#ffe08a"]],
   toa_benh_vien: [[0, 1.9, 0.5, "#dff0ff"], [5.8, 1.9, 0.5, "#ffb0a0"]],
   toa_uy_ban: [[-1.9, 1.9, 0.5], [1.9, 1.9, 0.5]],

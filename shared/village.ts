@@ -7,7 +7,7 @@
  * Bến Sông, Đồi Chè đi tiếp là các xóm mới, tự mở thêm khi làng đông (homes.ts, lanes.ts).
  * Chủ nhà hiện là người mẫu; khi có server, lô đất sẽ thuộc về người chơi.
  */
-import { BULK, TILE, WING_SIDES, wingX, emptyGround, finishArea, type Animal, type Area, type Dir, type Door, type Exit, type MapObject, type Npc, type Point, type Rect } from "./world";
+import { BULK, TILE, WING_SIDES, coopOf, coopSprite, wingX, emptyGround, finishArea, type Animal, type Area, type CoopLook, type Dir, type Door, type Exit, type MapObject, type Npc, type Point, type Rect } from "./world";
 import { PARENTS } from "./family";
 import { outDir, outPoint, placeArea } from "./placed";
 import { PADDIES, isMyPaddy, paddyArea, paddyOfPlot, paddyRect, paddySign, setPaddies, signOf } from "./ruong";
@@ -645,10 +645,13 @@ function plot(h: House, { legacy = false, plan = false } = {}): Area {
     // gian nối thêm hai bên hông, và gian đang xây (gạch cát đổ ngoài sân); để cuối danh sách cho cây giữ số thứ tự
     const wing = (i: number, step?: number) => at(`${step ? "xay_" : ""}chai_${h.type}_${WING_SIDES[i]}${step ? `_${step}` : ""}`, hx + wingX(h.type, WING_SIDES[i]) * TILE, foot);
     if (!plan) for (let i = 0; i < (h.wide ?? 0); i++) objects.push(wing(i)); // đất để tính cỏ mọc sẵn thì không kể gian nối
+    // chuồng đã nâng cấp, hoặc thợ đang làm dở
+    if (!plan && coops?.lot === h.number) for (const o of objects) { const c = coopOf(o.sprite); if (c) o.sprite = coopSprite(c, coops); }
     if (h.adding && !plan) objects.push(wing(h.wide ?? 0, h.adding), at("dong_gach", cx - 96, foot + 74), at("dong_cat", cx + 150, foot + 66));
   }
   const pens = own ? { ga: roamOf("ga_mai"), ...(pond ? { vit: roamOf("vit") } : {}), ...(coopX.chuong_lon ? { lon: roamOf("lon") } : {}), ...(coopX.chuong_trau ? { bo: roamOf("bo"), trau: roamOf("trau") } : {}) } : h.number === PARENTS ? { ga: roamOf("ga_mai") } : undefined; // chưa có nhà riêng thì nuôi gà ở chuồng nhà bố mẹ
-  const npcs: Npc[] = own ? (h.adding ? [{ preset: "shipper", x: cx - 150, y: foot + 62, dir: "up", name: "Anh thợ hồ" }] : []) : [{ preset: h.preset, x: cx + 120, y: foot + 70, dir: "down", name: h.owner }];
+  const site = coops?.lot === h.number && coops.site;
+  const npcs: Npc[] = own ? [...(h.adding ? [{ preset: "shipper" as const, x: cx - 150, y: foot + 62, dir: "up" as const, name: "Anh thợ hồ" }] : []), ...(site && !plan ? [{ preset: "nong_dan" as const, x: coopX[site] + 58, y: penTop + 184, dir: "up" as const, name: "Bác thợ mộc" }] : [])] : [{ preset: h.preset, x: cx + 120, y: foot + 70, dir: "down", name: h.owner }];
   const doors = [
     { x: cx, y: foot + 18, to: insideId(h.number), spawn: interior(h, frontDoor(h)).spawn, face: "up" as Dir, label: "Vào trong nhà" },
   ];
@@ -687,6 +690,15 @@ export function resettle(n: number): boolean {
 export function resettleMine(m: Mine | undefined) {
   setMine(m);
   cache.clear();
+}
+
+let coops: CoopLook | undefined;
+/** Chuồng nhà người chơi lên cấp, hoặc thợ làm thêm một phần: dựng lại các khu. Trả về false nếu không có gì đổi. */
+export function resettleCoops(k: CoopLook | undefined): boolean {
+  if (JSON.stringify(k) === JSON.stringify(coops)) return false;
+  coops = k;
+  cache.clear();
+  return true;
 }
 
 /** Người chơi mua, bán ruộng: dựng lại cánh đồng. */

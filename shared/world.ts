@@ -173,6 +173,12 @@ const SOLID: Record<string, { l: number; r: number; h: number; b?: number }> = {
   chuong_ga: { l: -50, r: 50, h: 40 },
   chuong_lon: { l: -90, r: 90, h: 50 },
   chuong_trau: { l: -108, r: 108, h: 70 },
+  chuong_ga_2: { l: -54, r: 54, h: 66 },
+  chuong_ga_3: { l: -58, r: 58, h: 72 },
+  chuong_lon_2: { l: -90, r: 90, h: 88 },
+  chuong_lon_3: { l: -92, r: 92, h: 90 },
+  chuong_trau_2: { l: -108, r: 108, h: 112 },
+  chuong_trau_3: { l: -108, r: 108, h: 114 },
   rao_doc: { l: -8, r: 8, h: 64 },
   // chợ
   sap_rau: { l: -88, r: 88, h: 64 },
@@ -306,11 +312,18 @@ export const WING_W = 1.4;
 export type WingSide = "t" | "p";
 export const WING_SIDES: WingSide[] = ["t", "p"];
 export const wingX = (t: HouseType, s: WingSide) => (s === "t" ? WALLS[t][0] - WING_W / 2 : WALLS[t][1] + WING_W / 2);
+/** Chuồng trại. `lv`: cấp từng chuồng; `site`: chuồng thợ đang nâng cấp, `late`: đã dựng quá nửa. */
+export type Coop = "chuong_ga" | "chuong_lon" | "chuong_trau";
+export interface CoopLook { lot: number; lv: Record<Coop, number>; site?: Coop; late?: boolean }
+const COOP_ID = /^(?:xay_)?(chuong_(?:ga|lon|trau))(?:_\d)?$/;
+/** Vật này là chuồng gì, cấp nào và có đang được nâng cấp hay không; không phải chuồng thì thôi. */
+export const coopOf = (sprite: string) => COOP_ID.exec(sprite)?.[1] as Coop | undefined;
+export const coopSprite = (c: Coop, k: CoopLook) => (k.site === c ? `xay_${c}_${k.lv[c] + (k.late ? 1 : 0)}` : k.lv[c] > 1 ? `${c}_${k.lv[c]}` : c);
 export const isWing = (sprite: string) => /^(xay_)?chai_nha_/.test(sprite);
 for (const [t, [, , back, front]] of Object.entries(WALLS)) for (const s of WING_SIDES) SOLID[`chai_${t}_${s}`] = { l: (-WING_W / 2) * TILE - 3, r: (WING_W / 2) * TILE + 3, h: Math.round(-back * TILE), b: Math.round(-front * TILE) };
 /** Vật có tên kèm số nhà, tên xóm (gate_12, dat_ban_305, bien_toi_...): vùng chặn theo loại. */
 const FAMILY: [string, string][] = [["gate_", "gate"], ["dat_ban_", "dat_ban"], ["dat_nha_", "hom_thu"], ["ruong_ban_", "bien_ruong"], ["ruong_toi_", "bien_ruong"], ["bien_toi_", "bien_duong"]];
-const solidOf = (sprite: string) => SOLID[FAMILY.find(([p]) => sprite.startsWith(p))?.[1] ?? sprite.replace(/^xay_((?:chai_)?nha_\w+)_\d$/, "$1")]; // nhà đang dựng chắn chân như nhà xong
+const solidOf = (sprite: string) => SOLID[sprite.replace(/^xay_(chuong_\w+?)(?:_1)?$/, "$1")] ?? SOLID[FAMILY.find(([p]) => sprite.startsWith(p))?.[1] ?? sprite.replace(/^xay_((?:chai_)?nha_\w+)_\d$/, "$1")]; // nhà đang dựng chắn chân như nhà xong
 /** Vùng chặn chân của một vật thể (nếu có). */
 export function solidRect(o: MapObject): Rect | undefined {
   const s = solidOf(o.sprite);
