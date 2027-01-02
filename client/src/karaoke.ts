@@ -54,6 +54,9 @@ function wake() {
   }
 }
 
+/** Một nốt đàn, đài phát ra (đồ vật trong nhà). */
+export const note = (pitch: number, len: number, vol: number, type?: OscillatorType) => (wake(), tone(pitch, len, vol, type));
+
 // ---------------------------------------------------------------- BUỔI DIỄN
 interface Host {
   stage: Stage; root: THREE.Object3D; person: Person; folk: Folk; pos: () => Point; setPos: (p: Point) => void;

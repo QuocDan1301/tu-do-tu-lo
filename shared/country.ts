@@ -28,7 +28,7 @@ export const onTar = (area: Area, r: Rect) => (area.ground.asphalt ?? []).some((
 export const outRect = (s: Spot, r: Rect): Rect => ({ x: s.x + r.x / TILE, y: s.y + r.y / TILE, w: r.w / TILE, h: r.h / TILE });
 
 const CITY = 40; // đường nhựa lên thành phố (chưa mở) chạy ra xa chừng này ô
-const KINDS = ["cay_buoi", "cay_chuoi", "cay_cau", "cay_xoai", "cay_dua", "cay_mit"];
+const KINDS = ["cay_buoi", "cay_khom_chuoi", "cay_cau", "cay_xoai", "cay_dua", "cay_mit", "cay_khom_chuoi_2", "cay_khom_lau", "cay_du_du"];
 const ROWS = ["cay_cau", "cay_phuong", "cay_dua", "cay_buoi"]; // mỗi đường một loại cây trồng hai bên
 
 function plan(): Country {

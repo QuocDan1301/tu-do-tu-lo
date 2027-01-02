@@ -6,7 +6,7 @@
 import { gameNow } from "./clock";
 import { needs, saveNeeds } from "./needs";
 import { clock, holdSeed, inFlight, itemIcon, kit, renderHud, saveKit, selectSeed, selectTool, toast, toolIcon } from "./work";
-import { CROP, CROP_IDS, inSeason, isCrop, type CropId } from "../../shared/crops";
+import { CROP, CROP_IDS, inSeason, isCrop, seedName, type CropId } from "../../shared/crops";
 import { RAW_GIVE, giveText, sated, take } from "../../shared/needs";
 import { BAG_KEYS, BAG_NAME, CAN_SIZE, TIER_NAME, TOOL_IDS, isFish, toolEffect, toolInHand, toolLabel, unitOf, type BagKey, type ToolId } from "../../shared/tools";
 
@@ -78,7 +78,7 @@ export function useSlot(i: number, busy = false) {
   if (!id) return;
   if (isTool(id)) return selectTool(id);
   if (id === SEED_BAG) return selectSeed();
-  if (seed) return kit.seeds[seed] > 0 ? holdSeed(seed) : toast(`Hết hạt ${CROP[seed].name.toLowerCase()} rồi. Mua thêm ở sạp hạt giống trong chợ làng.`);
+  if (seed) return kit.seeds[seed] > 0 ? holdSeed(seed) : toast(`Hết ${seedName(seed).toLowerCase()} rồi. Mua thêm ở sạp hạt giống trong chợ làng.`);
   if (!isBag(id) || busy) return;
   const name = BAG_NAME[id];
   if (kit.bag[id] <= 0) return toast(`Hết ${name.toLowerCase()} rồi`);
@@ -103,7 +103,7 @@ function lookOf(id: string): Look {
     };
   }
   const seed = seedOf(id);
-  if (seed) return { icon: itemIcon(id), label: `Hạt ${CROP[seed].name.toLowerCase()}`, title: `Hạt ${CROP[seed].name.toLowerCase()}, bấm để cầm, bấm lại để cất`, count: kit.seeds[seed], on: kit.hand === seed, none: !kit.seeds[seed] };
+  if (seed) return { icon: itemIcon(id), label: seedName(seed), title: `${seedName(seed)}, bấm để cầm, bấm lại để cất`, count: kit.seeds[seed], on: kit.hand === seed, none: !kit.seeds[seed] };
   const k = id as BagKey, n = Math.max(0, kit.bag[k] - inFlight[k]); // món còn đang bay vào người thì chưa tính
   return { icon: itemIcon(k), label: BAG_NAME[k], title: RAW_GIVE[k] ? `${BAG_NAME[k]}, bấm để ăn: ${giveText(RAW_GIVE[k]!)}` : BAG_NAME[k], count: n, on: false, none: !n };
 }

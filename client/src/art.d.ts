@@ -26,14 +26,6 @@ declare var LangPhoFurn: {
   furnitureSVG(id: string, w: number, h: number, width?: number): string;
 };
 
-declare var LangPhoCrops: {
-  /** look: 0 hạt, 1 mầm, 2 cây non, 3 cây lớn, 4 chín, "dead" héo. Khung W x H, chân cây ở FOOT. */
-  cropSVG(id: string, look: number | string, width?: number): string;
-  W: number;
-  H: number;
-  FOOT: number;
-};
-
 declare var LangPhoTools: {
   toolSVG(tool: string, tier: number, width?: number): string;
   nodeSVG(kind: string, width?: number): string;

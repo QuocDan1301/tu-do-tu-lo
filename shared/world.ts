@@ -3,6 +3,7 @@
  * Không phụ thuộc trình duyệt hay phần dựng hình 3D: sau này server dùng lại để kiểm tra bước đi.
  * Toạ độ tính bằng px game; 1 ô = 64px. (x, y) của vật thể là điểm giữa trên đường chân đế.
  */
+import type { HouseType } from "./homes";
 import type { Origin } from "./placed";
 
 export const TILE = 64;
@@ -21,7 +22,7 @@ export interface Npc { preset: string; x: number; y: number; dir: Dir; size?: nu
 export interface Animal { kind: string; x: number; y: number; roam: Rect; speed: number }
 
 /** Mặt đất: đường đất, sân gạch, ao, ruộng, luống rau. */
-export interface Ground { roads: Rect[]; yards: Rect[]; ponds: Rect[]; paddies: Rect[]; beds: Rect[]; asphalt?: Rect[]; sand?: Rect[]; isles?: Rect[] } // sand: bãi cát; isles: đảo nổi giữa hồ
+export interface Ground { roads: Rect[]; yards: Rect[]; ponds: Rect[]; paddies: Rect[]; beds: Rect[]; asphalt?: Rect[]; sand?: Rect[]; isles?: Rect[]; loam?: Rect[] } // loam: ruộng khô của người chơi; sand: bãi cát; isles: đảo nổi giữa hồ
 
 /** Chỗ bấm F: sang khu khác (`to`), hoặc mở một việc tại chỗ (`action`, ví dụ lò rèn; `title`: tên quầy). */
 export interface Door { x: number; y: number; to: string; spawn: Point; face: Dir; label: string; action?: string; title?: string; climb?: boolean; balcony?: number } // climb: bước lên (xuống) cầu thang rồi mới sang; balcony: bước ra ban công nhà số mấy
@@ -111,6 +112,7 @@ const SOLID: Record<string, { l: number; r: number; h: number; b?: number }> = {
   nha_vuon: { l: -214, r: 214, h: 196 },
   gate: { l: -64, r: 64, h: 14 },
   dat_ban: { l: -44, r: 44, h: 12 },
+  bien_ruong: { l: -36, r: 36, h: 10 },
   hom_thu: { l: -16, r: 16, h: 10 },
   coc_moc: { l: -7, r: 7, h: 8 },
   lo_ren: { l: -118, r: 118, h: 30 },
@@ -118,6 +120,11 @@ const SOLID: Record<string, { l: number; r: number; h: number; b?: number }> = {
   cay_buoi: { l: -12, r: 12, h: 12 },
   bui_tre: { l: -44, r: 44, h: 26 },
   cay_chuoi: { l: -16, r: 16, h: 18 },
+  cay_khom_chuoi: { l: -34, r: 34, h: 40, b: -14 },
+  cay_khom_chuoi_2: { l: -32, r: 32, h: 38, b: -14 },
+  cay_du_du: { l: -10, r: 10, h: 12 },
+  cay_khom_lau: { l: -20, r: 20, h: 22 },
+  cay_hoa_giay: { l: -16, r: 16, h: 16 },
   dong_rom: { l: -50, r: 50, h: 40 },
   // khu phường
   toa_cong_an: { l: -290, r: 290, h: 250 },
@@ -289,9 +296,21 @@ export const BULK: Record<string, readonly [number, number]> = {
   ban_an: [1.35, 1.2], ban_tron: [1.3, 1.2], ban_nhau: [1.3, 1.2], ban_ca_phe: [1.35, 1.2], ban_co: [1.3, 1.2], ghe_da: [1.3, 1.1], ghe_cho: [1.25, 1.25], ban_hoc_tro: [1.3, 1.15], ban_co_giao: [1.25, 1.15],
 };
 for (const [k, [s]] of Object.entries(BULK)) SOLID[k] = { l: Math.round(SOLID[k].l * s), r: Math.round(SOLID[k].r * s), h: Math.round(SOLID[k].h * s) };
+/** Thân từng kiểu nhà, tính bằng ô từ chân nhà: mép trái, mép phải, lưng nhà, mặt tường trước (khớp với mô hình). */
+export const WALLS: Record<HouseType, readonly [l: number, r: number, back: number, front: number]> = {
+  nha_tranh: [-1.5, 1.7, -2.2, -0.5], nha_cap_bon: [-2.1, 2.1, -2.35, -0.35], nha_hai_gian: [-2.5, 2.5, -2.35, -0.45], nha_san: [-2.3, 2.3, -2.6, -1.1], nha_mai_bang: [-2.5, 2.5, -2.6, -0.4],
+  nha_chu_l: [-3, 3, -2.9, -1.2], nha_ba_gian: [-3.25, 3.05, -2.85, -0.65], nha_hai_tang: [-2.4, 2.4, -2.7, -0.5], nha_vuon: [-3.15, 3.15, -2.9, -0.6],
+};
+/** Gian nối thêm bên hông nhà: rộng chừng này ô; `t` bên trái, `p` bên phải. Mô hình và chỗ đứng lấy tâm gian làm gốc. */
+export const WING_W = 1.4;
+export type WingSide = "t" | "p";
+export const WING_SIDES: WingSide[] = ["t", "p"];
+export const wingX = (t: HouseType, s: WingSide) => (s === "t" ? WALLS[t][0] - WING_W / 2 : WALLS[t][1] + WING_W / 2);
+export const isWing = (sprite: string) => /^(xay_)?chai_nha_/.test(sprite);
+for (const [t, [, , back, front]] of Object.entries(WALLS)) for (const s of WING_SIDES) SOLID[`chai_${t}_${s}`] = { l: (-WING_W / 2) * TILE - 3, r: (WING_W / 2) * TILE + 3, h: Math.round(-back * TILE), b: Math.round(-front * TILE) };
 /** Vật có tên kèm số nhà, tên xóm (gate_12, dat_ban_305, bien_toi_...): vùng chặn theo loại. */
-const FAMILY: [string, string][] = [["gate_", "gate"], ["dat_ban_", "dat_ban"], ["dat_nha_", "hom_thu"], ["bien_toi_", "bien_duong"]];
-const solidOf = (sprite: string) => SOLID[FAMILY.find(([p]) => sprite.startsWith(p))?.[1] ?? sprite.replace(/^xay_(nha_\w+)_\d$/, "$1")]; // nhà đang dựng chắn chân như nhà xong
+const FAMILY: [string, string][] = [["gate_", "gate"], ["dat_ban_", "dat_ban"], ["dat_nha_", "hom_thu"], ["ruong_ban_", "bien_ruong"], ["ruong_toi_", "bien_ruong"], ["bien_toi_", "bien_duong"]];
+const solidOf = (sprite: string) => SOLID[FAMILY.find(([p]) => sprite.startsWith(p))?.[1] ?? sprite.replace(/^xay_((?:chai_)?nha_\w+)_\d$/, "$1")]; // nhà đang dựng chắn chân như nhà xong
 /** Vùng chặn chân của một vật thể (nếu có). */
 export function solidRect(o: MapObject): Rect | undefined {
   const s = solidOf(o.sprite);

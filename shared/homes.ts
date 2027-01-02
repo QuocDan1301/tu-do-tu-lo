@@ -30,10 +30,14 @@ export interface House {
   vacant?: boolean; // lô đất chưa có ai mua
   mine?: Phase; // đất của người chơi
   step?: number; // nhà đang dựng tới đâu (1 tới 3)
+  wide?: number; // đã nối thêm mấy gian (0 tới MAX_WIDE)
+  adding?: number; // đang xây thêm một gian, tới đâu (1, 2)
 }
+/** Nhà nào cũng nối thêm được hai gian: lần đầu bên trái, lần sau bên phải (đứng ngoài cổng nhìn vào). */
+export const MAX_WIDE = 2;
 /** Đất của người chơi: mới có đất, đang dựng nhà, đã có nhà (luật ở estate.ts). */
 export type Phase = "dat" | "xay" | "nha";
-export interface Mine { number: number; owner: string; phase: Phase; step: number; type?: HouseType }
+export interface Mine { number: number; owner: string; phase: Phase; step: number; type?: HouseType; wide?: number; adding?: number }
 const H = (number: number, owner: string, preset: string, type: HouseType, land = (Object.keys(USUAL) as Land[]).find((l) => USUAL[l] === type)!): House => ({ number, owner, preset, land, type });
 
 /** Những nhà có từ đầu. Số lẻ một bên, số chẵn một bên như ngoài đời. */
@@ -140,7 +144,7 @@ export function houseOf(n: number): House | undefined {
   const land = landOf(n);
   if (!land) return undefined;
   const bare = { number: n, owner: "", preset: "", land, type: USUAL[land] };
-  if (n === mine?.number) return { ...bare, owner: mine.owner, type: mine.type ?? bare.type, mine: mine.phase, step: mine.step };
+  if (n === mine?.number) return { ...bare, owner: mine.owner, type: mine.type ?? bare.type, mine: mine.phase, step: mine.step, wide: mine.wide, adding: mine.adding };
   return settled.has(n) ? { ...neighbour(n, land), ...families.get(n)?.head } : { ...bare, vacant: true };
 }
 /** Người có mã `key` về nhà số mấy; khách phương xa thì không có. */

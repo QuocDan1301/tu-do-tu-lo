@@ -55,7 +55,6 @@ export function kindOf(c: THREE.Color, big: [number, number]): Kind {
 }
 
 // ---------------------------------------------------------------- vật liệu chung
-const G = (s: string) => (LITE ? "0." : s);
 const LOOK = `
 {
   int kind = int(floor(vVan.w + .002)); float plank = fract(vVan.w + .002);
@@ -68,8 +67,8 @@ const LOOK = `
       c *= (.88 + .24 * fract(sin(id * 12.99 + 4.1) * 437.58)) * (1. - .5 * k);
       vanH -= k * .012 * far;
     }
-    float n = vno(q * vec3(7., .7, 7.)), ring = vno(vec3(q.x * 17. + n * 6., q.y * 1.1, q.z * 17.)), fib = ${G("vno(q * vec3(74., 2.6, 74.))")};
-    c *= 1. + (n - .5) * .26 + (ring - .5) * .34 * far${LITE ? "" : " + (fib - .5) * .3 * near"};
+    float n = vno(q * vec3(7., .7, 7.)), ring = vno(vec3(q.x * 17. + n * 6., q.y * 1.1, q.z * 17.)), fib = vno(q * vec3(74., 2.6, 74.));
+    c *= 1. + (n - .5) * .26 + (ring - .5) * .34 * far + (fib - .5) * .3 * near;
     c *= mix(vec3(1.05, 1., .93), vec3(.97, .99, 1.02), n);
     vanH += ring * .003 * far + fib * .003 * near; vanG = .12;
   } else if (kind == 2) { // tre: mắt tre cách quãng, đốt nọ khác màu đốt kia
@@ -234,15 +233,15 @@ export function groundMat(map: THREE.Texture, room = false) {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;");
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>\nvarying vec3 vW; uniform float damp, rain; uniform vec4 wind; uniform vec3 skyTop, skyLow;\nfloat vanH = 0., pud = 0., sunK = 1.;\n${VNO}\n${BUMP}`)
-      .replace("#include <map_fragment>", `#include <map_fragment>
+      .replace("#include <map_fragment>", `${THREE.ShaderChunk.map_fragment.replace("vMapUv )", "vMapUv, -.6 )") /* lấy bản nét hơn một chút */}
 {
   vec3 c = diffuseColor.rgb, p = vW;
   float dist = length(vViewPosition), far = clamp(1.7 - dist * .075, 0., 1.), near = clamp(1.5 - dist * .16, 0., 1.);
   ${room ? `float a = vno(p * 5.), b = vno(p * 37.);
   c *= 1. + (a - .5) * .12 + (b - .5) * .1 * far;
   vanH = a * .006 + b * .0014 * near;` : `float lush = smoothstep(1.12, 1.36, c.g / max(c.r, .004)), bare = 1. - lush;
-  float mid = vno(p * 21.), big = vno(p * 2.7), fine = ${G("vno(p * 88.)")}, peb = vno(p * 14. + 7.), chip = smoothstep(.76, .9, peb) * near;
-  c *= 1. + (big - .5) * .14 * bare + (mid - .5) * mix(.2, .16, lush) * far${LITE ? "" : " + (fine - .5) * .24 * near * bare"};
+  float mid = vno(p * 21.), big = vno(p * 2.7), fine = vno(p * 88.), peb = vno(p * 14. + 7.), chip = smoothstep(.76, .9, peb) * near;
+  c *= 1. + (big - .5) * .14 * bare + (mid - .5) * mix(.2, .16, lush) * far + (fine - .5) * .24 * near * bare;
   c *= 1. + bare * chip * .13;
   vanH = bare * (mid * .005 * far + fine * .0015 * near + chip * .0025);
   if (damp > .01) {

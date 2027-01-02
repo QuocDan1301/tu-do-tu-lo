@@ -7,6 +7,7 @@ import { phone } from "../touch";
 import * as THREE from "three";
 import { S, castShade, disposeTree, mergeStatic, toV } from "./core";
 import { onlyFar, setFar } from "./lod";
+import { treeTop } from "./produce";
 import { bobberModel, cropModel, itemModel, seedBag, toolModel, ROD_LEN } from "./items";
 import { nodeModel } from "./models";
 import { WATER_Y } from "./water";
@@ -21,7 +22,7 @@ import { ACT, WIND_UP, farmOf, inFlight, renderHud, saveFarms, saveKit, kit, toa
 import { TILE, type Area, type Dir, type Point, type Rect } from "../../../shared/world";
 import { contains } from "../../../shared/placed";
 import { BAG_NAME, emptyBag, isFish, toolInHand, type Bag, type FishId, type ToolId } from "../../../shared/tools";
-import { CROP, inSeason, isCrop, stageOf } from "../../../shared/crops";
+import { inSeason, isCrop, seedName, stageOf } from "../../../shared/crops";
 import {
   APPROACH_MS, FULL_POWER, NIBBLE_MS, biteLeanFrom, castPoint, castProblem, chargePower, depthAt, inWater, landFish, lostMsg, nibbleAt, reel, startCast,
   type Cast,
@@ -282,7 +283,7 @@ export class Work {
   /** Chữ nhỏ trên cây ở ô trước mặt. */
   private showInfo(pos: Point, dir: Dir) {
     const [cx, cy] = frontCell(pos, dir);
-    const text = this.farm && !this.fishing && !this.charge ? cropInfo(this.farm, cellKey(cx, cy)) : undefined, say = text && phone(text);
+    const text = this.farm && !this.fishing && !this.charge ? cropInfo(this.farm, cellKey(cx, cy), gameNow()) : undefined, say = text && phone(text);
     if (!text) {
       this.info?.kill();
       this.info = undefined;
@@ -291,7 +292,8 @@ export class Work {
     this.info ??= this.stage.label("info", "", new THREE.Vector3());
     if (this.info.el.textContent !== say) this.info.el.textContent = say!;
     const look = this.bed?.crops.get(cellKey(cx, cy))?.look;
-    this.info.at.set(cx + 0.5, look === "3" || look === "4" ? 1.25 : look === "2" ? 0.75 : 0.45, cy + 0.5);
+    const id = this.farm?.crops[cellKey(cx, cy)]?.id;
+    this.info.at.set(cx + 0.5, (id && look ? treeTop(id, look) : undefined) ?? (look === "3" || look === "4" ? 1.25 : look === "2" ? 0.75 : 0.45), cy + 0.5);
   }
 
   /** Khung ô sắp tác động. */
@@ -310,6 +312,15 @@ export class Work {
       (m.material as THREE.MeshBasicMaterial).color.set(color);
     });
     for (let i = cells.length; i < this.aims.length; i++) this.aims[i].visible = false;
+  }
+  /** Ô vườn ở chỗ `p` mà món đang cầm làm được gì đó; `front`: có phải chính ô trước mặt không. */
+  cellAt(p: Point, pos: Point, dir: Dir): { cell: [number, number]; front: boolean } | undefined {
+    const bed = this.beds.find((b) => !b.area.origin || contains(b.area, p));
+    if (!bed || this.fishing || this.charge || (!kit.hand && (kit.bare || kit.sel === "can_cau"))) return undefined;
+    const x = Math.floor(p.x / S), y = Math.floor(p.y / S), k = cellKey(x, y);
+    if (!bed.farm.tilled[k] && !bed.farm.crops[k] && (kit.hand || !bed.free.has(k)) && !fieldNodes(bed.area).some((n) => n.cx === x && n.cy === y && nodeAlive(n, bed.farm))) return undefined;
+    const [fx, fy] = frontCell(pos, dir);
+    return { cell: [x, y], front: fx === x && fy === y };
   }
   private aim(pos: Point, dir: Dir) {
     const none = () => this.showAim([], "#ffffff");
@@ -376,7 +387,7 @@ export class Work {
     const bed = this.bed, r = useTool(kit, this.area, this.farm ?? emptyFarm(), pos, dir, gameNow(), hold);
     if (!r.ok) {
       // giữ phím mà hết việc ở chỗ này thì lặng lẽ dừng; chỉ báo khi mệt, hết nước... (lý do phải xử lý)
-      if (!hold || /Mệt|hết nước|lò rèn|Hết hạt/.test(r.msg ?? "")) this.say(pos, r.msg ?? "", "warn");
+      if (!hold || /Mệt|hết nước|lò rèn|Hết (hạt|củ giống|cây giống)/.test(r.msg ?? "")) this.say(pos, r.msg ?? "", "warn");
       return false;
     }
     if (r.planted) did("gieo", r.cells?.length ?? 1);
@@ -393,6 +404,18 @@ export class Work {
         this.burst((cx + 0.5) * TILE, (cy + 0.5) * TILE, t);
       }
       const [vx, vy] = DIRV[dir];
+      if (t === "riu" && bed)
+        for (const k of r.cells ?? []) {
+          // cây ăn quả trong vườn: trúng rìu thì rung, chặt xong thì đổ
+          const c = bed.crops.get(k);
+          if (c && bed.farm.crops[k]) this.wobble(c.obj);
+          else if (c) {
+            bed.crops.delete(k);
+            this.fell(c.obj, vx, vy);
+            this.stage.shake(160, 0.05);
+            this.stage.after(1600, () => c.obj.removeFromParent());
+          }
+        }
       if (r.refill) this.burst(pos.x + vx * 34, pos.y + vy * 34, "binh_tuoi");
       if (t === "binh_tuoi") this.pour(pos, dir);
       if (r.tree) {
@@ -458,7 +481,7 @@ export class Work {
     for (const [b, n] of gains) inFlight[b] += n;
     if (gains.length) this.spawnDrops(gains, this.dropOrigins(r));
     else if (r.msg) this.say(pos, r.msg, "info");
-    if (r.planted && !kit.hand) this.say(pos, `Hết hạt ${CROP[r.planted].name.toLowerCase()}`, "info");
+    if (r.planted && !kit.hand) this.say(pos, `Hết ${seedName(r.planted).toLowerCase()}`, "info");
     saveKit();
     saveFarms();
     renderHud();

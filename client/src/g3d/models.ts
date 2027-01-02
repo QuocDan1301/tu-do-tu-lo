@@ -4,7 +4,7 @@
  */
 import { liveBeast, stillBeast } from "./beasts";
 import * as THREE from "three";
-import { ball, box, cone, cyl, lathe, lit, mergeStatic, ring, rod, sign } from "./core";
+import { ball, box, cone, cyl, lathe, lit, mergeStatic, oneLeaf, ring, rod, sign } from "./core";
 import { STRAW, awning, blade, bush, gableRoof, hipRoof, limb, plume, ridgeCap, tileRoof } from "./shapes";
 import { banyanWood, deadBranch, foliage, palmTrunk, pomeloWood, shrub, straws, stump, type Blob } from "./nature";
 import { itemModel } from "./items";
@@ -15,11 +15,14 @@ import * as que from "./country";
 import * as bien from "./shore";
 import * as phuong from "./ward";
 import { FEAST_BUILD } from "./feast";
+import * as vuon from "./garden";
 import { bangBenXe, barie, bienNgaTu, buNhin, choiRuong, nhaXe, xeKhach } from "./places";
 import { banCoGiao, banHocTro, bongDa, cayPhuong, chauLop, congTruong, khungThanh, trongTruong, truongHoc, tuSach, tuongLop, tuongTruong, tuongTruongDoc } from "./school";
+import { wingModels } from "./wings";
 import { nhaCapBon, nhaChuL, nhaHaiTang, nhaMaiBang, nhaSan, nhaVuon, noc, thanHaiTang } from "./houses";
 import { brickPile, footing, namePost, sandPile, site } from "./site";
 import { HOUSE_TYPES, LOT_PRICE, houseOfGate, houseOfMine, houseOfSign, type House, type HouseType } from "../../../shared/homes";
+import { paddyForSale, paddyMine, paddyOwner, paddyPrice, type Paddy } from "../../../shared/ruong";
 import type { Beast } from "../../../shared/livestock";
 import { laneGate } from "../../../shared/lanes";
 import { lotSize } from "../../../shared/village";
@@ -291,6 +294,16 @@ function lotSign(p: G, h: House) {
     const ry = s > 0 ? 0 : Math.PI, z = -0.08 + s * 0.035;
     sign(p, ["ĐẤT BÁN", `Lô số ${h.number}`], 1.42, 0.46, { bg: "#b8332a", fg: "#fff3cf", sub: "#ffe08a", y: 1.24, z, ry });
     sign(p, [`${w}×${d} ô`, vnd(LOT_PRICE[h.land])], 1.42, 0.34, { bg: C.paper, fg: "#4a2c18", sub: "#8a2a1c", y: 0.83, z, ry });
+  }
+}
+/** Biển đầu thửa ruộng: cọc tre, tấm gỗ nhỏ, chữ hai mặt. Chưa bán thì đề giá, bán rồi thì đề tên chủ. */
+function fieldSign(p: G, f: Paddy, sale: boolean) {
+  for (const s of [-1, 1]) cyl(p, 0.036, 0.044, 1.24, C.bambooDark, s * 0.53, 0, -0.04, 8);
+  box(p, 1.04, 0.58, 0.05, C.wood, 0, 0.58, -0.04);
+  for (const s of [1, -1]) {
+    const ry = s > 0 ? 0 : Math.PI, z = -0.04 + s * 0.03;
+    sign(p, sale ? ["RUỘNG BÁN", `Thửa số ${f.n}`] : ["RUỘNG NHÀ", paddyOwner() || `Thửa số ${f.n}`], 0.98, 0.32, { bg: sale ? "#b8332a" : "#2f6a3a", fg: "#fff3cf", sub: "#ffe08a", y: 0.985, z, ry });
+    sign(p, [`${f.w}×${f.h} ô`, sale ? vnd(paddyPrice(f)) : `Thửa số ${f.n}`], 0.98, 0.22, { bg: C.paper, fg: "#4a2c18", sub: "#8a2a1c", y: 0.71, z, ry });
   }
 }
 function boundary(p: G) {
@@ -931,8 +944,11 @@ const BUILD: Record<string, (p: G, xa?: boolean) => void> = {
       p.add(g);
     }
   },
+  ...wingModels(HOUSE_TYPES),
   trong_tron: () => {}, dong_gach: (p) => brickPile(p), dong_cat: (p) => sandPile(p),
   ...Object.fromEntries(HOUSE_TYPES.flatMap((t) => [[`nen_${t}`, (p: G) => footing(p, t)], ...[1, 2, 3].map((n) => [`xay_${t}_${n}`, (p: G) => site(p, t, n)])])),
+  cay_khom_chuoi: (p, xa) => vuon.buiChuoi(p, 1, xa), cay_khom_chuoi_2: (p, xa) => vuon.buiChuoi(p, 2, xa), cay_du_du: (p, xa) => vuon.duDu(p, xa), cay_khom_lau: (p, xa) => vuon.coLau(p, xa), cay_hoa_giay: (p, xa) => vuon.hoaGiay(p, xa),
+  hang_dam_but: (p) => vuon.damBut(p), khom_chuoi_hoa: (p) => vuon.chuoiHoa(p), khom_mon: (p) => vuon.khoaiMon(p), khom_sa: (p) => vuon.buiSa(p), khom_dua: (p) => vuon.khomDua(p), khom_muoi_gio: (p) => vuon.muoiGio(p),
   coc_moc: boundary, co_hoang: (p) => node(p, "co_dai"), bui_hoang: (p) => (shrub(p, 0.3, "#6fa04a", -0.1, 0.16, 0, 3), shrub(p, 0.22, "#86b85c", 0.22, 0.12, 0.08, 8)),
   bang_cho_phien: (p) => bigBoard(p, "CHỢ PHIÊN", "Ai cũng bày bán được · 6h–18h", "#2f6a3a", C.gold, "#e8f4c8", C.thatch),
 };
@@ -947,6 +963,7 @@ export function proto(key: string, make: (p: G, far?: boolean) => void): THREE.G
     make(raw);
     let far: G | undefined;
     if (key.startsWith("cay_")) make((far = new THREE.Group()), true); // cây có sẵn bản ít lá
+    if (/^(cay_|khom_|hang_dam)/.test(key)) oneLeaf(raw), far && oneLeaf(far); // lá nhiều màu mà chỉ một lượt vẽ
     g = mergeStatic(raw, true, far);
     g.traverse((o) => delete o.userData.own); // dùng chung: không bỏ khi rời khu
     protos.set(key, g);
@@ -955,7 +972,7 @@ export function proto(key: string, make: (p: G, far?: boolean) => void): THREE.G
 }
 
 /** Cổng, biển mang tên riêng (số nhà, tên xóm): mỗi cái một ảnh chữ. Rời khu thì bỏ, kẻo đi hết mấy chục xóm là đầy bộ nhớ. */
-const NAMED = /^(gate_|dat_ban_|dat_nha_|cong_xom_|bien_toi_)/;
+const NAMED = /^(gate_|ruong_|dat_ban_|dat_nha_|cong_xom_|bien_toi_)/;
 /** `keep`: còn ít hơn chừng này cái thì giữ lại, khỏi vẽ lại khi đi qua đi lại. */
 export function dropNamed(keep = 0): THREE.Material[] {
   const gone: THREE.Material[] = [];
@@ -978,6 +995,8 @@ export function buildModel(sprite: string, tier = 0): THREE.Group {
   const h = houseOfGate(sprite);
   const lot = houseOfSign(sprite), arch = laneGate(sprite);
   if (lot) return proto(sprite, (p) => lotSign(p, lot));
+  const sale = paddyForSale(sprite), field = sale ?? paddyMine(sprite);
+  if (field) return proto(sprite, (p) => fieldSign(p, field, !!sale));
   const mine = houseOfMine(sprite);
   if (mine) return proto(sprite, (p) => namePost(p, mine));
   if (arch) return proto(sprite, (p) => laneArch(p, arch));

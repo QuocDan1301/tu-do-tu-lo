@@ -7,8 +7,11 @@ const CURVE = Array.from({ length: 256 }, (_, i) => Math.round(255 * (i / 255 <=
 let camera: THREE.WebGLRenderer | undefined;
 export const usePhotos = (r: THREE.WebGLRenderer) => (camera = r);
 
+/** Máy ảnh sẵn sàng chưa (lúc trang vừa mở thì chưa). */
+export const canSnap = () => !!camera;
+
 export function snap(o: THREE.Object3D, s: Shot): string {
-  const N = s.size ?? 128, r = camera!, scene = new THREE.Scene();
+  const N = s.size ?? (window.devicePixelRatio > 2 ? 192 : 128), r = camera!, scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight("#ffffff", "#c9b08a", 2.4));
   const sun = new THREE.DirectionalLight("#fff0d2", 1.8);
   sun.position.set(2, 3, 4);

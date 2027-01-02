@@ -17,6 +17,7 @@ import { LITE, lean } from "../quality";
 import { apart, country, outRect, waysOf, type Country as Plan } from "../../../shared/country";
 import { sourceOf } from "../../../shared/placed";
 import { getArea } from "../../../shared/village";
+import { lookOf } from "../../../shared/ruong";
 import { isSea, type Area, type MapObject, type Point, type Rect } from "../../../shared/world";
 
 const mergeStatic = (g: THREE.Object3D) => merge(oneLeaf(g));
@@ -134,9 +135,9 @@ export class Around {
       if (isSea(p)) return this.coast(r, outRect(s, area.ground.sand?.[0] ?? p), id);
       add({ r, soil: true, make: () => this.at(pond(p, i, isles, [], true), s) });
     });
-    area.ground.paddies.forEach((p, i) => add({ r: outRect(s, p), soil: true, make: () => {
+    area.ground.paddies.forEach((p) => add({ r: outRect(s, p), soil: true, make: () => {
       const g = new THREE.Group(), q = outRect(s, p);
-      box(g, q.w, 0.24, q.h, riceColor(i), q.x + q.w / 2, 0, q.y + q.h / 2);
+      box(g, q.w, 0.24, q.h, riceColor(lookOf(p)), q.x + q.w / 2, 0, q.y + q.h / 2);
       return quiet(mergeStatic(g));
     } }));
     for (const t of edging(area, BLOCK)) {
@@ -155,7 +156,7 @@ export class Around {
           const m = buildModel(o.sprite), high = tallOf(o.sprite, m);
           if (!fine && high < 1) continue;
           m.position.set(s.x + o.x / S, 0, s.y + o.y / S);
-          if (o.sprite.startsWith("cay_")) m.rotation.y = sourceOf(area, i).i * 2.3;
+          if (/^(cay_|khom_)/.test(o.sprite)) m.rotation.y = sourceOf(area, i).i * 2.3;
           if (o.flip) m.rotation.y += Math.PI;
           g.add(fine ? dropShade(m) : onlyFar(m));
         }

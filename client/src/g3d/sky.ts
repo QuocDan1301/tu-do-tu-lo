@@ -182,6 +182,8 @@ export class Sky {
   private flash = 0;
   private nextFlash = 6;
   private lamps: Lamp[] = [];
+  /** Đèn người chơi bật trong phòng, ngoài ban công: sáng cả ban ngày. */
+  readonly indoor = new Set<Lamp>();
   private bulbs: Bulb[] = [];
   private grounds: THREE.MeshLambertMaterial[] = [];
   field: Iterable<THREE.MeshLambertMaterial> = []; // đất ngoài khu (around.ts)
@@ -248,6 +250,7 @@ export class Sky {
   /** Vào một khu: đèn của khu, mặt đất để làm ướt khi mưa. */
   setArea(lamps: Lamp[], root: THREE.Object3D) {
     this.lamps = lamps;
+    this.indoor.clear();
     for (const b of this.bulbs) (b.lamp = undefined), (b.k = 0), (b.light.intensity = 0);
     const o = new THREE.Object3D(), n = Math.min(lamps.length, HALOS / 2);
     for (let i = 0; i < n; i++) {
@@ -398,12 +401,13 @@ export class Sky {
   }
 
   private shine(dt: number, who: THREE.Vector3, lamp: number) {
-    if (lamp < 0.01) {
+    const out = lamp < 0.01 ? [] : this.lamps;
+    if (!out.length && !this.indoor.size) {
       for (const b of this.bulbs) (b.lamp = undefined), (b.k = 0), (b.light.intensity = 0);
       return;
     }
     const d = (l: Lamp) => (l.at.x - who.x) ** 2 + (l.at.z - who.z) ** 2;
-    const near = [...this.lamps].sort((a, b) => d(a) - d(b)).slice(0, BULBS);
+    const near = [...out, ...this.indoor].sort((a, b) => d(a) - d(b)).slice(0, BULBS);
     const free = near.filter((l) => !this.bulbs.some((b) => b.lamp === l));
     for (const b of this.bulbs) {
       const keep = !!b.lamp && near.includes(b.lamp);
@@ -412,7 +416,7 @@ export class Sky {
         b.lamp = free.shift();
         if (b.lamp) (b.light.position.copy(b.lamp.at).y -= 0.12), b.light.color.set(b.lamp.color);
       }
-      b.light.intensity = b.lamp ? (b.lamp.color === "#ffcf86" ? 7.5 : 6.5) * b.k * lamp * (b.lamp.color === "#ff7a2a" ? 0.9 + 0.1 * Math.sin(this.t * 9) * Math.sin(this.t * 5.3) : 1) : 0;
+      b.light.intensity = b.lamp && this.indoor.has(b.lamp) ? 2.3 * b.k : b.lamp ? (b.lamp.color === "#ffcf86" ? 7.5 : 6.5) * b.k * lamp * (b.lamp.color === "#ff7a2a" ? 0.9 + 0.1 * Math.sin(this.t * 9) * Math.sin(this.t * 5.3) : 1) : 0;
     }
   }
 }

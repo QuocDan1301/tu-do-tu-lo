@@ -79,9 +79,16 @@ void main() { gl_FragColor = vec4((pick(vec2(-1., -1.)) + pick(vec2(1., -1.)) + 
 const UP = `varying vec2 vUv; uniform sampler2D tMap; uniform vec2 px; uniform float amount;
 vec3 s(float x, float y) { return textureLod(tMap, vUv + vec2(x, y) * px, 0.).rgb; }
 void main() { gl_FragColor = vec4((s(-1., -1.) + s(1., -1.) + s(-1., 1.) + s(1., 1.) + 2. * (s(-1., 0.) + s(1., 0.) + s(0., 1.) + s(0., -1.)) + 4. * s(0., 0.)) * .0625 * amount, 1.); }`;
-const LAST = `varying vec2 vUv; uniform sampler2D tMap, tAo, tGlow; uniform vec2 half_; uniform float ao, glow; ${DEPTH} ${GRADE}
+const LAST = `#define SHARP .55
+varying vec2 vUv; uniform sampler2D tMap, tAo, tGlow; uniform vec2 half_; uniform float ao, glow; ${DEPTH} ${GRADE}
 void main() {
   vec3 c = textureLod(tMap, vUv, 0.).rgb;
+  { // làm sắc: đẩy điểm này ra xa màu quanh nó một chút, không vượt quá màu sáng nhất, tối nhất ở cạnh nên không có viền lóa
+    vec2 o = 1. / vec2(textureSize(tMap, 0));
+    vec3 a = textureLod(tMap, vUv + vec2(o.x, 0.), 0.).rgb, b = textureLod(tMap, vUv - vec2(o.x, 0.), 0.).rgb, d = textureLod(tMap, vUv + vec2(0., o.y), 0.).rgb, e = textureLod(tMap, vUv - vec2(0., o.y), 0.).rgb;
+    vec3 lo = min(c, min(min(a, b), min(d, e))), hi = max(c, max(max(a, b), max(d, e)));
+    c = clamp(c + (c - (a + b + d + e) * .25) * SHARP, lo, hi);
+  }
   if (ao > 0.) {
     float z = farOf(vUv), s = 0., w = .0001;
     for (int i = 0; i < 4; i++) {

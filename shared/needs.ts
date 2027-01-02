@@ -81,8 +81,8 @@ export const DISH_GIVE: Record<DishId, Give> = {
 /** Đồ ăn uống lấy thẳng ở chỗ bày (cây quả, sạp, ấm trà, trạm y tế). */
 const THING_GIVE: Record<string, Give> = {
   tram_xa: { khoe: 60 }, sap_banh: g(30, 0, 4), sap_trai_cay: g(14, 16, 3), ganh_hang: g(10, 14, 3),
-  cay_buoi: g(12, 14, 2), cay_chuoi: g(16, 0, 2), cay_dua: g(2, 38, 3), cay_xoai: g(14, 8, 3), cay_mit: g(20, 3, 3),
-  gian_muop: g(5, 10, 1), chau_cay: g(0, 5, 2), ban_tra: g(0, 22, 3),
+  cay_buoi: g(12, 14, 2), cay_chuoi: g(16, 0, 2), cay_khom_chuoi: g(16, 0, 2), cay_du_du: g(12, 8, 2), cay_dua: g(2, 38, 3), cay_xoai: g(14, 8, 3), cay_mit: g(20, 3, 3),
+  gian_muop: g(5, 10, 1), chau_cay: g(0, 5, 2), ban_tra: g(0, 22, 3), tu_lanh: g(0, 30, 3),
 };
 export const giveOf = (id: string, suc: number): Give => ({ suc, ...THING_GIVE[id] });
 /** Uống nước giếng, nước chum. */
@@ -92,7 +92,11 @@ export const mealGive = (suc: number): Give => ({ suc, no: Math.min(80, suc + 15
 
 /** Nông sản ăn sống được ngay tại chỗ. */
 export const RAW_GIVE: Partial<Record<BagKey, Give>> = {
-  ca_chua: { suc: 5, no: 8, nuoc: 10, vui: 2 }, dua_hau: { suc: 15, no: 18, nuoc: 35, vui: 6 }, su_hao: { suc: 5, no: 10, nuoc: 8, vui: 1 },
+  ca_chua: { suc: 5, no: 8, nuoc: 10, vui: 2 }, dua_chuot: { suc: 5, no: 7, nuoc: 14, vui: 2 }, ca_rot: { suc: 5, no: 10, nuoc: 5, vui: 1 }, su_hao: { suc: 5, no: 10, nuoc: 8, vui: 1 },
+  dua_hau: { suc: 5, no: 7, nuoc: 18, vui: 3 }, dua_xiem: { suc: 8, no: 4, nuoc: 24, vui: 3 }, chanh: { suc: 2, no: 1, nuoc: 8, vui: 1 },
+  ...(Object.fromEntries((["cam_sanh", "quyt", "le", "buoi", "nho", "man", "thanh_long", "vai", "nhan", "chom_chom", "mang_cut", "dau_tay", "dua_thom"] as const).map((c) => [c, { suc: 8, no: 8, nuoc: 14, vui: 4 }]))),
+  ...(Object.fromEntries((["chuoi", "tao", "xoai", "oi", "du_du", "bo", "mit", "coc"] as const).map((c) => [c, { suc: 10, no: 14, nuoc: 6, vui: 4 }]))),
+  sau_rieng: { suc: 18, no: 22, nuoc: 4, vui: 8 },
   sua: { suc: 10, no: 15, nuoc: 25, vui: 4 },
 };
 

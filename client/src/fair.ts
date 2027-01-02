@@ -124,7 +124,7 @@ function onClick(e: Event) {
   if (!b || b.disabled) return;
   b.blur();
   const now = gameNow(), i = Number(b.dataset.i);
-  const step = (k: BagKey) => Math.max(1, Math.round(marketPrice(k) / 10));
+  const step = (k: BagKey) => (marketPrice(k) < 10 ? 0.5 : Math.max(1, Math.round(marketPrice(k) / 10)));
   switch (b.dataset.act) {
     case "pick":
       pick = { slot: i, qty: 1, price: 0 };

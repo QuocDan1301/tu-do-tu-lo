@@ -5,8 +5,9 @@
  * Bán tính theo thời gian (cả lúc vắng mặt), không ngẫu nhiên, để bản online server tính lại được y hệt.
  */
 import { DAY_MS, EPOCH } from "./calendar";
-import { BAG_KEYS, BAG_NAME, SELL_PRICE, type BagKey, type Kit } from "./tools";
-import { vnd } from "./money";
+import { BAG_KEYS, BAG_NAME, RETAIL, SELL_PRICE, type BagKey, type Kit } from "./tools";
+import { isCrop } from "./crops";
+import { tidy, vnd } from "./money";
 
 export interface StallTier { name: string; slots: number; cost: number; traffic: number; note: string }
 export const STALL_TIERS: StallTier[] = [
@@ -38,8 +39,8 @@ export interface StallState {
 }
 
 const round5 = (n: number) => Math.max(1, Math.round(n / 5) * 5);
-/** Giá chợ: giá người mua chịu trả ở chợ (cao hơn giá thương lái, lò rèn thu mua). Cỏ không ai thu mua nhưng bán lẻ được. */
-export const marketPrice = (k: BagKey) => round5(((SELL_PRICE as Record<string, number>)[k] ?? 6) * 1.5);
+/** Giá chợ: giá người mua chịu trả ở chợ (cao hơn giá thu mua). Nông sản, trứng thì bằng giá chợ bán ra; củi, gỗ cao hơn giá thu mua một phần tư như nông sản; cỏ không ai thu mua nhưng bán lẻ được. */
+export const marketPrice = (k: BagKey) => RETAIL[k] ?? (k === "cui" || k === "go" ? SELL_PRICE[k] * 1.25 : round5(((SELL_PRICE as Record<string, number>)[k] ?? 6) * 1.5));
 export const maxPrice = (k: BagKey) => marketPrice(k) * MAX_MARKUP;
 
 /** Khách mua nhanh hay chậm theo giá so với giá chợ: rẻ thì đắt hàng, đắt gấp 2,2 lần trở lên thì không ai mua. */
@@ -51,8 +52,10 @@ export function priceHint(price: number, k: BagKey): string {
   const r = price / marketPrice(k);
   return r < 0.85 ? "Rẻ, bán rất nhanh" : r <= 1.1 ? "Vừa giá chợ" : r < 1.6 ? "Hơi đắt, bán chậm" : r < 2.2 ? "Đắt, ít người mua" : "Quá đắt, không ai mua";
 }
+/** Mỗi lượt khách lấy mấy phần: rau quả bán theo kg, trứng bán theo chục nên đi nhanh hơn món bán lẻ từng cái. */
+const perBuyer = (k: BagKey) => (isCrop(k) ? 5 : k === "trung_ga" || k === "trung_vit" ? 10 : 1);
 /** Món mỗi giờ (lúc chợ họp) của một ô hàng. */
-export const slotRate = (st: StallState, s: StallSlot) => BASE_RATE * trafficOf(st) * demand(s.price, s.key);
+export const slotRate = (st: StallState, s: StallSlot) => BASE_RATE * perBuyer(s.key) * trafficOf(st) * demand(s.price, s.key);
 /** Có giấy đăng ký thì khách tin, đông thêm chừng này. */
 export const PAPER_BOOST = 1.15;
 export const trafficOf = (st: StallState) => STALL_TIERS[st.tier].traffic * (st.giay ? PAPER_BOOST : 1);
@@ -98,8 +101,8 @@ export function simulate(st: StallState, now: number): Sale[] {
     s.acc -= n;
     s.qty -= n;
     s.sold += n;
-    const money = n * s.price;
-    st.cash += money;
+    const money = tidy(n * s.price);
+    st.cash = tidy(st.cash + money);
     sales.push({ key: s.key, n, money, at: now });
   }
   st.slots = st.slots.map((s) => (s && s.qty > 0 ? s : null)); // bán hết thì ô trống ra
@@ -123,15 +126,15 @@ export function putGoods(k: Kit, st: StallState, i: number, key: BagKey, qty: nu
   const s = st.slots[i];
   if (s) {
     s.qty += qty;
-    s.price = Math.round(price);
-  } else st.slots[i] = { key, qty, price: Math.round(price), acc: 0, sold: 0 };
+    s.price = tidy(price);
+  } else st.slots[i] = { key, qty, price: tidy(price), acc: 0, sold: 0 };
   return sales;
 }
 /** Đổi giá món đang bày. */
 export function setPrice(st: StallState, i: number, price: number, now: number): Sale[] {
   const sales = simulate(st, now);
   const s = st.slots[i];
-  if (s) s.price = Math.max(1, Math.min(maxPrice(s.key), Math.round(price)));
+  if (s) s.price = Math.max(1, Math.min(maxPrice(s.key), tidy(price)));
   return sales;
 }
 /** Dọn hàng ô `i` về túi. */
@@ -147,7 +150,7 @@ export function takeBack(k: Kit, st: StallState, i: number, now: number): number
 export function collectCash(k: Kit, st: StallState, now: number): number {
   simulate(st, now);
   const c = st.cash;
-  k.money += c;
+  k.money = tidy(k.money + c);
   st.cash = 0;
   return c;
 }
@@ -171,14 +174,14 @@ export function cleanStall(raw: unknown, now: number): StallState {
   const r = (raw ?? {}) as Partial<StallState>;
   const num = (v: unknown, lo: number, hi: number, d: number) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v as number)) : d);
   st.tier = Number.isInteger(r.tier) && r.tier! >= 0 && r.tier! <= MAX_STALL_TIER ? r.tier! : 0;
-  st.cash = Math.floor(num(r.cash, 0, 1e9, 0));
+  st.cash = tidy(num(r.cash, 0, 1e9, 0));
   st.last = num(r.last, 0, now, now);
   if (r.giay === true) st.giay = true;
   st.slots = Array(STALL_TIERS[st.tier].slots).fill(null);
   (Array.isArray(r.slots) ? r.slots : []).slice(0, st.slots.length).forEach((s, i) => {
     if (!s || !BAG_KEYS.includes(s.key)) return;
     const qty = Math.floor(num(s.qty, 0, 1e6, 0));
-    if (qty > 0) st.slots[i] = { key: s.key, qty, price: Math.floor(num(s.price, 1, maxPrice(s.key), marketPrice(s.key))), acc: num(s.acc, 0, 1, 0), sold: Math.floor(num(s.sold, 0, 1e9, 0)) };
+    if (qty > 0) st.slots[i] = { key: s.key, qty, price: tidy(num(s.price, 1, maxPrice(s.key), marketPrice(s.key))), acc: num(s.acc, 0, 1, 0), sold: Math.floor(num(s.sold, 0, 1e9, 0)) };
   });
   st.log = (Array.isArray(r.log) ? r.log : []).filter((l) => l && BAG_KEYS.includes(l.key)).slice(0, 8);
   return st;

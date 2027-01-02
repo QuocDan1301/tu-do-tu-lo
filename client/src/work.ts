@@ -4,6 +4,8 @@
  * Luật nằm ở shared/tools.ts và shared/farm.ts. Chơi thử lưu trong trình duyệt (localStorage).
  */
 import { phone } from "./touch";
+import { canSnap, photo } from "./g3d/photo";
+import { itemModel } from "./g3d/items";
 import { PRODUCE } from "../../shared/livestock";
 import { weakness } from "../../shared/illness";
 import { health } from "./health";
@@ -14,11 +16,11 @@ import { drawVitals, needs } from "./needs";
 import { pace, restCap } from "../../shared/needs";
 import { TILE, type Area, type Dir, type Point, type Rect } from "../../shared/world";
 import {
-  BAG_NAME, CAN_SIZE, ENERGY_MAX, FISH, FISH_IDS, FORGE, MAX_TIER, SELL_PRICE, TIER_NAME, TOOL_IDS, TOOL_NAME,
-  buySeeds, cleanKit, collectForge, emptyBag, forgeProblem, isFish, newKit, regen, seedProblem, sellAll, startForge, worthOf, toolEffect, toolInHand, toolLabel, unitOf,
-  type Bag, type FishId, type Kit, type SellKey, type ToolId,
+  BAG_NAME, CAN_SIZE, ENERGY_MAX, FISH, FISH_IDS, FORGE, MAX_TIER, RETAIL, SELL_PRICE, TIER_NAME, TOOL_IDS, TOOL_NAME,
+  buyGoods, buySeeds, cleanKit, collectForge, emptyBag, forgeProblem, goodsProblem, isFish, newKit, regen, seedProblem, sellAll, startForge, worthOf, toolEffect, toolInHand, toolLabel, unitOf,
+  type Bag, type BagKey, type FishId, type Kit, type SellKey, type ToolId,
 } from "../../shared/tools";
-import { CROP, CROP_IDS, inSeason, isCrop, seasonsText, stageOf, type CropId } from "../../shared/crops";
+import { CROP, CROP_IDS, goodName, growText, inSeason, isCrop, seasonsText, seedName, seedUnit, sowNow, stageOf, type CropId, type CropKind } from "../../shared/crops";
 import { getArea, legacyPlot, placedPlot } from "../../shared/village";
 import { inKey, outKey, type Origin } from "../../shared/placed";
 import { DAY_MS, SEASONS, SEASON_NAME, dateAt, hourAt, dateLabel, seasonAt, seasonEndsAt, type Season } from "../../shared/calendar";
@@ -116,9 +118,22 @@ export const ACT: Record<ActKind, { ms: number; hit: number }> = {
 };
 export const WIND_UP = 0.36; // giữ phím lấy lực: đứng ở tư thế giơ cần qua vai (phần của động tác quăng)
 const iconCache = new Map<string, string>();
+/** Ảnh nông sản: chụp từ mô hình 3D. */
+const goodPic = (k: string) => photo(`nong_san:${k}`, () => itemModel(k), { from: [0.55, 0.62, 1.15], at: [0, 0.155, 0], fov: 19.5, size: 112 });
+/** Gói giống có dán ảnh: hạt trong gói giấy, củ giống trong túi lưới, cây giống có thẻ xanh. */
+function seedPic(c: CropId): string {
+  const [side, top] = { hat: ["#e8d4a4", "#d4bc86"], cu: ["#e2b184", "#c98d5c"], cay: ["#b9d69a", "#8cb56a"] }[CROP[c].sow];
+  return svgUrl(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 32 32"><path d="M2.5 6h27l-1 24a1.2 1.2 0 0 1-1.2 1H4.7a1.2 1.2 0 0 1-1.2-1z" fill="${side}" stroke="#6a4a24" stroke-width=".8"/>` +
+    `<path d="M2.5 6h27l-1-5h-25z" fill="${top}" stroke="#6a4a24" stroke-width=".8"/><path d="M6 3.6h20" stroke="#fffaeb" stroke-width=".7" stroke-dasharray="1.6 1.2"/><rect x="4.9" y="7.2" width="22.2" height="22.4" rx="2" fill="#fffaeb"/>` +
+    `<image href="${goodPic(c)}" x="5" y="7.4" width="22" height="22"/></svg>`,
+  );
+}
 export const itemIcon = (k: string) => {
+  const seed = k.startsWith("hat_") && isCrop(k.slice(4)) ? (k.slice(4) as CropId) : undefined;
+  if ((seed || isCrop(k)) && !canSnap()) return ""; // trang vừa mở, chưa chụp được: vẽ lại sau
   let s = iconCache.get(k);
-  if (!s) iconCache.set(k, (s = svgUrl(LangPhoTools.itemSVG(k, 96))));
+  if (!s) iconCache.set(k, (s = seed ? seedPic(seed) : isCrop(k) ? goodPic(k) : svgUrl(LangPhoTools.itemSVG(k, 96))));
   return s;
 };
 export const toolIcon = (t: ToolId, tier: number) => {
@@ -173,7 +188,7 @@ export function selectSeed() {
   saveKit();
   renderHud();
   const c = kit.hand;
-  toast(`Cầm hạt ${CROP[c].name.toLowerCase()} (${kit.seeds[c]} gói)${inSeason(c, now) ? "" : ` · trái mùa, chỉ trồng mùa ${seasonsText(c)}`}. Bấm lần nữa để ${i + 2 < list.length ? "đổi loại hạt" : "cất túi"}`, 3000);
+  toast(`Cầm ${seedName(c).toLowerCase()} (${kit.seeds[c]} ${seedUnit(c)})${inSeason(c, now) ? "" : ` · trái mùa, chỉ trồng mùa ${seasonsText(c)}`}. Bấm lần nữa để ${i + 2 < list.length ? "đổi loại hạt" : "cất túi"}`, 3000);
 }
 
 /** Biểu tượng nhỏ cho từng mùa (đồng hồ góc trên). */
@@ -216,8 +231,7 @@ export function renderClock() {
   $("clock-text").textContent = dateLabel(d);
   $("clock").title = `Năm ${d.year}, mùa ${SEASON_NAME[d.season]}, ngày ${d.day}/7. Một ngày trong game bằng ${DAY_MS / 60e3} phút thật (chơi thử).`;
   if (lastSeason && lastSeason !== d.season) {
-    const next = CROP_IDS.filter((c) => inSeason(c, now)).map((c) => CROP[c].name.toLowerCase()).join(", ");
-    toast(`Sang mùa ${SEASON_NAME[d.season]}. Cây trái mùa trong vườn đã héo. Mùa này trồng được: ${next}.`, 7000);
+    toast(`Sang mùa ${SEASON_NAME[d.season]}. Rau củ trái mùa trong vườn đã héo. Mùa này trồng được ${sowNow(now)}.`, 7000);
   }
   lastSeason = d.season;
   renderWeather(now);
@@ -288,13 +302,14 @@ export const isForgeOpen = () => forgeOpen;
 const SHOP_TEXT: Record<Shop, { aria: string; title: string; lead: string }> = {
   lo_ren: { aria: "Lò rèn", title: "Lò rèn đầu xóm", lead: "Mang tiền, củi và gỗ tới để rèn dụng cụ lên mức cao hơn. Mỗi lần chỉ rèn được một món, rèn xong thì quay lại nhận." },
   ban_ca: { aria: "Hàng cá", title: "Hàng cá cô Lan", lead: "Mua cá ao, cá sông, cá hồ, cá biển. Cá càng hiếm càng được giá, con to được trả thêm." },
-  hat_giong: { aria: "Sạp hạt giống", title: "Sạp hạt giống", lead: "Hạt nào đúng mùa mới bán. Về vườn xới đất, cầm túi hạt trên thanh dụng cụ, đứng trước ô đất đã xới bấm Space để gieo. Mỗi ngày tưới một lần, cây chín thì bấm Space để hái." },
-  nong_san: { aria: "Thương lái", title: "Thương lái", lead: "Thu mua mọi nông sản trong vườn, giá cố định, bao nhiêu cũng mua." },
+  hat_giong: { aria: "Sạp hạt giống", title: "Sạp hạt giống", lead: "Rau củ đúng mùa mới bán, cây ăn quả bán quanh năm. Về vườn xới đất, cầm gói giống, đứng trước ô đất đã xới bấm Space để trồng. Mỗi ngày tưới một lần, chín thì bấm Space để hái." },
+  nong_san: { aria: "Thương lái", title: "Thương lái", lead: "Mua vào mọi nông sản, trứng, sữa, bao nhiêu cũng mua. Cần rau quả, gạo, trứng thì ở đây cũng bán ra." },
 };
 
 export function openForge(which: Shop | Panel = "lo_ren", title?: string) {
   forgeOpen = true;
   shop = which;
+  tab = 0;
   const t = typeof which === "string" ? SHOP_TEXT[which] : which;
   $("forge").hidden = false;
   $("forge").setAttribute("aria-label", t.aria);
@@ -309,7 +324,26 @@ const seasonTags = (c: CropId, now: number) => {
   return `<span class="season">${CROP[c].seasons.map((s) => `<i class="${s}${s === cur ? " now" : ""}">${SEASON_NAME[s]}</i>`).join("")}</span>`;
 };
 
-/** Sạp hạt giống: hạt đúng mùa lên trước; mua 1 hoặc 5 gói. */
+let tab = 0; // thẻ đang mở trong quầy có nhiều loại hàng
+/** Hàng nút chọn loại hàng ở đầu danh sách. */
+function tabRow(names: string[]): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "tabs";
+  names.forEach((t, i) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: t });
+    b.setAttribute("aria-pressed", String(i === tab));
+    b.addEventListener("click", () => {
+      tab = i;
+      renderForge();
+      $("forge-list").scrollTop = 0;
+    });
+    box.append(b);
+  });
+  return box;
+}
+const KIND_TABS: [string, CropKind[]][] = [["Rau, lúa", ["rau", "gao"]], ["Củ quả", ["cu"]], ["Trái cây", ["qua"]]];
+
+/** Sạp hạt giống: chia theo loại, đúng mùa lên trước; mua 1 hoặc 5 gói. */
 function renderSeedShop() {
   const now = gameNow();
   const d = dateAt(now);
@@ -318,17 +352,18 @@ function renderSeedShop() {
   $("forge-sell").replaceChildren();
   $("forge-wallet").textContent = `Đang có ${money(kit.money)} · Đang mùa ${SEASON_NAME[d.season]}, còn ${left} ngày nữa sang mùa ${SEASON_NAME[next]}`;
   const list = $("forge-list");
-  list.replaceChildren();
-  const order = [...CROP_IDS.filter((c) => inSeason(c, now)), ...CROP_IDS.filter((c) => !inSeason(c, now))];
+  list.replaceChildren(tabRow(KIND_TABS.map(([t]) => t)));
+  const mine = CROP_IDS.filter((c) => KIND_TABS[tab][1].includes(CROP[c].kind));
+  const order = [...mine.filter((c) => inSeason(c, now)), ...mine.filter((c) => !inSeason(c, now))];
   for (const c of order) {
     const spec = CROP[c];
     const ok = inSeason(c, now);
     const row = document.createElement("div");
     row.className = `row fish${ok ? "" : " off"}`;
     row.innerHTML =
-      `<img class="ico" alt="" src="${itemIcon(`hat_${c}`)}"><div class="info"><b>Hạt ${spec.name.toLowerCase()}</b>` +
-      `<span>${seasonTags(c, now)} chín sau ${spec.days} ngày tưới${spec.regrow ? `, hái xong ra lứa mới sau ${spec.regrow} ngày` : ""}</span>` +
-      `<span>Mỗi lần hái được ${spec.yield} ${spec.unit}, thương lái mua ${money(spec.price)} một ${spec.unit} · đang có ${kit.seeds[c]} gói</span></div>`;
+      `<img class="ico" alt="" src="${itemIcon(`hat_${c}`)}"><div class="info"><b>${seedName(c)}</b>` +
+      `<span>${spec.tree ? "Mùa quả " : ""}${seasonTags(c, now)} ${growText(c)}</span>` +
+      `<span>Mỗi lần hái được ${spec.yield} ${spec.unit}, chợ mua vào ${money(spec.price)} một ${spec.unit} · đang có ${kit.seeds[c]} ${seedUnit(c)}</span></div>`;
     const btns = document.createElement("div");
     btns.className = "btns";
     for (const n of [1, 5]) {
@@ -337,12 +372,12 @@ function renderSeedShop() {
       const problem = seedProblem(kit, c, n, now);
       b.disabled = !!problem;
       b.className = problem ? "" : "gilt";
-      b.textContent = `Mua ${n} gói · ${money(spec.seed * n)}`;
+      b.textContent = `Mua ${n} ${seedUnit(c)} · ${money(spec.seed * n)}`;
       if (problem) b.title = problem;
       b.addEventListener("click", () => {
         if (!buySeeds(kit, c, n, gameNow())) return;
         saveKit();
-        toast(`Đã mua ${n} gói hạt ${spec.name.toLowerCase()}. Về vườn cầm túi hạt trên thanh dụng cụ rồi gieo.`);
+        toast(`Đã mua ${n} ${seedUnit(c)} ${seedName(c).toLowerCase()}. Về vườn cầm lên ở thanh dụng cụ hoặc trong kho đồ rồi ${spec.sow === "hat" ? "gieo" : "trồng"}.`);
         renderForge();
         renderHud();
       });
@@ -350,13 +385,46 @@ function renderSeedShop() {
     }
     row.append(btns);
     if (!ok) row.insertAdjacentHTML("beforeend", `<em class="why">Trái mùa: chỉ bán mùa ${seasonsText(c)}</em>`);
-    else if (!spec.seasons.includes(next) && spec.days > left) row.insertAdjacentHTML("beforeend", `<em class="why">Mùa ${SEASON_NAME[d.season]} chỉ còn ${left} ngày, gieo bây giờ không kịp chín</em>`);
+    else if (!spec.tree && !spec.seasons.includes(next) && spec.days > left) row.insertAdjacentHTML("beforeend", `<em class="why">Mùa ${SEASON_NAME[d.season]} chỉ còn ${left} ngày, gieo bây giờ không kịp chín</em>`);
     list.append(row);
   }
 }
 
-/** Quầy thu mua (hàng cá, thương lái): mỗi loại một dòng, bán từng loại hoặc bán hết. */
-function renderBuyer(keys: SellKey[], unit: (k: SellKey) => string, nothing: string) {
+/** Quầy nông sản: thẻ đầu để bán đồ của mình, các thẻ sau mua rau quả, gạo, trứng theo giá bán ra. */
+function renderMarket() {
+  const names = ["Bán đồ của bạn", "Mua rau", "Mua củ quả", "Mua trái cây", "Mua gạo, trứng"];
+  if (!tab) {
+    renderBuyer([...CROP_IDS, ...PRODUCE], unitOf, "Chưa có nông sản, trứng, sữa để bán", true);
+    return $("forge-list").prepend(tabRow(names));
+  }
+  const keys: BagKey[] = tab === 4 ? ["lua", "trung_ga", "trung_vit"] : CROP_IDS.filter((c) => CROP[c].kind === (["rau", "cu", "qua"] as const)[tab - 1]);
+  $("forge-sell").replaceChildren();
+  $("forge-wallet").textContent = `Đang có ${money(kit.money)}`;
+  const list = $("forge-list");
+  list.replaceChildren(tabRow(names));
+  for (const k of keys) {
+    const u = unitOf(k), row = document.createElement("div"), btns = document.createElement("div");
+    row.className = "row fish";
+    btns.className = "btns";
+    row.innerHTML = `<img class="ico" alt="" src="${itemIcon(k)}"><div class="info"><b>${BAG_NAME[k]}</b><span>Mua vào ${money(SELL_PRICE[k as SellKey])}, bán ra ${money(RETAIL[k]!)} một ${u} · đang có ${kit.bag[k]}</span></div>`;
+    for (const n of k.startsWith("trung_") ? [1, 10] : [1, 5]) {
+      const off = goodsProblem(kit, k, n), b = Object.assign(document.createElement("button"), { type: "button", disabled: !!off, title: off ?? "", className: off ? "" : "gilt", textContent: `Mua ${n} ${u} · ${money(RETAIL[k]! * n)}` });
+      b.addEventListener("click", () => {
+        if (!buyGoods(kit, k, n)) return;
+        saveKit();
+        toast(`Đã mua ${n} ${u} ${BAG_NAME[k].toLowerCase()}, hết ${money(RETAIL[k]! * n)}`);
+        renderForge();
+        renderHud();
+      });
+      btns.append(b);
+    }
+    row.append(btns);
+    list.append(row);
+  }
+}
+
+/** Quầy thu mua (hàng cá, thương lái): mỗi loại một dòng, bán từng loại hoặc bán hết. `mine`: chỉ kê món đang có. */
+function renderBuyer(keys: SellKey[], unit: (k: SellKey) => string, nothing: string, mine = false) {
   const total = keys.reduce((n, f) => n + worthOf(kit, f), 0);
   const count = keys.reduce((n, f) => n + kit.bag[f], 0);
   const sellKeys = (keys: SellKey[]) => {
@@ -380,7 +448,8 @@ function renderBuyer(keys: SellKey[], unit: (k: SellKey) => string, nothing: str
   list.replaceChildren();
   // có hàng thì xếp lên trên; cá có tới 24 loài nên chỉ kê loài đang có (chưa có con nào thì kê hết để xem giá)
   const have = keys.filter((k) => kit.bag[k]), none = keys.filter((k) => !kit.bag[k]);
-  for (const f of have.length && isFish(have[0]) ? have : [...have, ...none]) {
+  if (mine && !have.length) list.append(Object.assign(document.createElement("p"), { className: "none", textContent: "Trong túi chưa có gì để bán ở đây. Trồng rau, nuôi gà rồi mang ra nhé. Xem giá từng món ở các thẻ bên cạnh." }));
+  for (const f of mine || (have.length && isFish(have[0])) ? have : [...have, ...none]) {
     const n = kit.bag[f];
     const u = unit(f);
     const row = document.createElement("div");
@@ -432,7 +501,7 @@ export const redrawForge = () => forgeOpen && renderForge();
 function renderForge() {
   if (typeof shop !== "string") return renderPanel(shop);
   if (shop === "ban_ca") return renderBuyer(FISH_IDS, () => "con", "Chưa có cá để bán");
-  if (shop === "nong_san") return renderBuyer([...CROP_IDS, ...PRODUCE], unitOf, "Chưa có nông sản, trứng, sữa để bán");
+  if (shop === "nong_san") return renderMarket();
   if (shop === "hat_giong") return renderSeedShop();
   const now = gameNow();
   const sell = $("forge-sell");
@@ -441,7 +510,7 @@ function renderForge() {
     const b = document.createElement("button");
     b.type = "button";
     b.disabled = kit.bag[k] === 0;
-    b.textContent = kit.bag[k] ? `Bán ${kit.bag[k]} ${BAG_NAME[k].toLowerCase()} được ${money(kit.bag[k] * SELL_PRICE[k])}` : `Chưa có ${BAG_NAME[k].toLowerCase()} để bán`;
+    b.textContent = kit.bag[k] ? `Bán ${kit.bag[k]} ${BAG_NAME[k].toLowerCase()} được ${money(worthOf(kit, k))}` : `Chưa có ${BAG_NAME[k].toLowerCase()} để bán`;
     b.addEventListener("click", () => {
       const got = sellAll(kit, k);
       saveKit();

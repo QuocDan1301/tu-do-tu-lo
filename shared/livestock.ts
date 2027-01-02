@@ -18,23 +18,25 @@ export const PRODUCE: Exclude<LiveKey, "cam">[] = ["trung_ga", "trung_vit", "sua
 export const LIVE_KEYS: LiveKey[] = [...PRODUCE, "cam"];
 export const LIVE_NAME: Record<LiveKey, string> = { trung_ga: "Trứng gà", trung_vit: "Trứng vịt", sua: "Sữa bò", cam: "Cám" };
 export const LIVE_UNIT: Record<LiveKey, string> = { trung_ga: "quả", trung_vit: "quả", sua: "chai", cam: "bao" };
-export const PRODUCE_PRICE: Record<(typeof PRODUCE)[number], number> = { trung_ga: 40, trung_vit: 55, sua: 260 };
+export const PRODUCE_PRICE: Record<(typeof PRODUCE)[number], number> = { trung_ga: 3.6, trung_vit: 2.8, sua: 260 };
+/** Chợ bán trứng ra giá này (sữa chợ không bán). */
+export const PRODUCE_RETAIL = { trung_ga: 4.5, trung_vit: 3.5 };
 export const BRAN_PRICE = 25;
 
-/** `cost`: giá con giống; `days`: lớn mất mấy ngày; `sell`: giá con đã lớn; `eat`: mỗi ngày ăn mấy suất; `give`: con lớn cho gì mỗi ngày. */
-export const BEAST: Record<Beast, { name: string; young: string; coop: Coop; cost: number; days: number; sell: number; eat: number; give?: (typeof PRODUCE)[number] }> = {
-  ga: { name: "Gà mái", young: "Gà con", coop: "chuong_ga", cost: 150, days: 2, sell: 320, eat: 1, give: "trung_ga" },
-  vit: { name: "Vịt", young: "Vịt con", coop: "chuong_ga", cost: 200, days: 3, sell: 420, eat: 1, give: "trung_vit" },
-  lon: { name: "Lợn", young: "Lợn con", coop: "chuong_lon", cost: 700, days: 4, sell: 1900, eat: 2 },
-  bo: { name: "Bò", young: "Bê", coop: "chuong_trau", cost: 2500, days: 5, sell: 4600, eat: 4, give: "sua" },
-  trau: { name: "Trâu", young: "Nghé", coop: "chuong_trau", cost: 2800, days: 5, sell: 5600, eat: 4 },
+/** `cost`: giá con giống; `days`: lớn mất mấy ngày; `sell`: giá con đã lớn; `eat`: mỗi ngày ăn mấy suất; `give`: con lớn cho gì mỗi ngày, `lay`: mỗi ngày mấy quả, mấy chai. */
+export const BEAST: Record<Beast, { name: string; young: string; coop: Coop; cost: number; days: number; sell: number; eat: number; give?: (typeof PRODUCE)[number]; lay?: number }> = {
+  ga: { name: "Gà mái", young: "Gà con", coop: "chuong_ga", cost: 100, days: 2, sell: 400, eat: 1, give: "trung_ga", lay: 6 },
+  vit: { name: "Vịt", young: "Vịt con", coop: "chuong_ga", cost: 150, days: 3, sell: 600, eat: 1, give: "trung_vit", lay: 6 },
+  lon: { name: "Lợn", young: "Lợn con", coop: "chuong_lon", cost: 800, days: 4, sell: 2000, eat: 2 },
+  bo: { name: "Bò", young: "Bê", coop: "chuong_trau", cost: 8000, days: 5, sell: 12000, eat: 4, give: "sua", lay: 1 },
+  trau: { name: "Trâu", young: "Nghé", coop: "chuong_trau", cost: 5600, days: 5, sell: 8000, eat: 4 },
 };
 export const BEASTS = Object.keys(BEAST) as Beast[];
 /** Mỗi chuồng nuôi được mấy con, và ăn được những gì (một món tính là mấy suất). */
 export const COOP: Record<Coop, { name: string; cap: number; food: Partial<Record<BagKey, number>> }> = {
-  chuong_ga: { name: "Chuồng gà vịt", cap: 8, food: { cam: 4, lua: 4, ngo: 6, rau_muong: 2, cai_ngot: 2 } },
-  chuong_lon: { name: "Chuồng lợn", cap: 4, food: { cam: 4, rau_muong: 3, cai_ngot: 3, su_hao: 4, ngo: 6, bi_do: 10 } },
-  chuong_trau: { name: "Chuồng trâu bò", cap: 3, food: { co: 1, cam: 4, ngo: 6 } },
+  chuong_ga: { name: "Chuồng gà vịt", cap: 8, food: { cam: 4, lua: 4, ngo: 3, rau_muong: 2, cai_ngot: 2, cai_xanh: 2, xa_lach: 2, bap_cai: 2 } },
+  chuong_lon: { name: "Chuồng lợn", cap: 4, food: { cam: 4, rau_muong: 2, cai_ngot: 3, cai_xanh: 3, bap_cai: 3, khoai_lang: 3, khoai_mon: 4, su_hao: 2, ngo: 3, bi_do: 2, bi_xanh: 2, chuoi: 2 } },
+  chuong_trau: { name: "Chuồng trâu bò", cap: 3, food: { co: 1, cam: 4, ngo: 3 } },
 };
 export const COOPS = Object.keys(COOP) as Coop[];
 export const isCoop = (id: string): id is Coop => id in COOP;
@@ -57,8 +59,8 @@ export const MOM_EGGS = 3;
 /** Phối giống: trả công bao nhiêu, mang thai mấy ngày, đẻ mấy con (thân 4 tim trở lên thì đẻ nhiều hơn). */
 export const MATE: Partial<Record<Beast, { cost: number; days: number; litter: [number, number] }>> = {
   lon: { cost: 400, days: 2, litter: [2, 3] },
-  bo: { cost: 1200, days: 3, litter: [1, 1] },
-  trau: { cost: 1400, days: 3, litter: [1, 1] },
+  bo: { cost: 4000, days: 3, litter: [1, 1] },
+  trau: { cost: 2800, days: 3, litter: [1, 1] },
 };
 export type Egg = { k: "ga" | "vit"; mom: number; t: number }; // t: đã ấp được bao lâu (ms, chỉ tính lúc có ăn)
 
@@ -219,10 +221,12 @@ export function feed(k: Kit, h: Herd, c: Coop, item: BagKey): number {
   return n;
 }
 
+/** Mấy quả trứng, mấy chai sữa đang chờ lấy của một con. */
+export const waiting = (p: Pet) => p.ready * (BEAST[p.k].lay ?? 1);
 /** Trứng, sữa đang chờ lấy ở chuồng. */
 export function readyIn(h: Herd, c: Coop): Partial<Record<LiveKey, number>> {
   const out: Partial<Record<LiveKey, number>> = {};
-  for (const p of petsIn(h, c)) if (p.ready) out[BEAST[p.k].give!] = (out[BEAST[p.k].give!] ?? 0) + p.ready;
+  for (const p of petsIn(h, c)) if (p.ready) out[BEAST[p.k].give!] = (out[BEAST[p.k].give!] ?? 0) + waiting(p);
   return out;
 }
 export function collect(k: Kit, h: Herd, c: Coop): Partial<Record<LiveKey, number>> {
@@ -256,7 +260,7 @@ export function sellPet(k: Kit, h: Herd, id: number): number {
   const i = h.pets.findIndex((p) => p.id === id), p = h.pets[i];
   if (!p) return 0;
   const g = BEAST[p.k].give;
-  if (g) k.bag[g] += p.ready;
+  if (g) k.bag[g] += waiting(p);
   h.pets.splice(i, 1);
   for (const q of h.pets) if (q.mom === id) delete q.mom;
   for (const e of h.eggs.filter((q) => q.mom === id)) {

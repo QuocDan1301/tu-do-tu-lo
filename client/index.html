@@ -70,6 +70,8 @@
     #haze { background: radial-gradient(ellipse at center, transparent 42%, rgba(96, 52, 20, 0.34) 74%, rgba(40, 14, 30, 0.72) 100%); }
     #faint { background: radial-gradient(ellipse 62% 56% at center, rgba(12, 7, 20, 0.16) 20%, rgba(12, 7, 20, 0.6) 64%, rgba(8, 4, 14, 0.94) 100%); transition: opacity 0.9s; } #faint.on { opacity: 1; }
     #faint p { position: absolute; left: 50%; top: 15%; translate: -50% 0; margin: 0; display: grid; gap: 4px; width: max-content; max-width: calc(100vw - 32px); text-align: center; color: #fff3d6; text-shadow: 0 1px 4px #000; } #faint b { font-size: 21px; } #faint span { font-size: 17px; font-variant-numeric: tabular-nums; } #faint small { font-size: 14px; } #faint small:empty { display: none; } .touch #faint p { top: auto; bottom: 27%; }
+    #faint-swap { display: none; position: absolute; left: 50%; top: calc(15% + 92px); translate: -50% 0; min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; font: 700 14px/1 var(--f-chu); color: #4a2410; background: linear-gradient(180deg, var(--vang-sang), var(--vang)); cursor: pointer; } #faint.on #faint-swap:not([hidden]) { display: block; pointer-events: auto; }
+    @media (max-height: 480px) { #faint p { top: 88px; } #faint b { display: none; } #faint-left { font-size: 15px !important; } #faint small { font-size: 13px; } #faint-swap { left: auto; right: 104px; top: auto; bottom: 76px; translate: none; } }
     [hidden] { display: none !important; }
     button { font: inherit; color: inherit; cursor: pointer; }
     :focus-visible { outline: 2px solid var(--vang-sang); outline-offset: 2px; }
@@ -228,10 +230,13 @@
     #forge-close kbd { height: 18px; min-width: 18px; font-size: 10.5px; border-bottom-width: 2px; }
     #forge .lead { margin: 0; font-size: 12.5px; color: rgba(241, 228, 195, 0.8); }
     #forge-list { display: grid; gap: 6px; overflow-y: auto; min-height: 0; padding: 8px; border-radius: 4px; color: var(--muc); background: var(--giay); box-shadow: inset 0 1px 6px rgba(60, 36, 16, 0.35); }
+    #forge-list .tabs { display: flex; flex-wrap: wrap; gap: 6px; } #forge-list .none { margin: 10px 6px; }
+    #forge-list .tabs button { padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muc); background: transparent; border: 1px solid #b89a62; } #forge-list .tabs button:hover { background: #e9dbb6; }
+    #forge-list .tabs button[aria-pressed="true"] { background: var(--son); border-color: var(--son); color: var(--vang-sang); }
     #forge-list .row { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 4px 12px; padding: 7px 8px; border-radius: 6px; background: rgba(255, 250, 235, 0.7); border: 1px solid rgba(168, 122, 44, 0.3); }
     #forge-list .ico { width: 48px; height: 48px; border-radius: 6px; border: 2px solid #b4bbc0; background: #fbf2db; }
     #forge-list .ico.t1 { border-color: #d88a52; } #forge-list .ico.t2 { border-color: #c5ced4; } #forge-list .ico.t3 { border-color: #e0b232; } #forge-list .ico.t4 { border-color: #5ccbe2; }
-    #forge[aria-label="Nhà đất"] .row { grid-template-columns: 92px 1fr auto; }
+    #forge[aria-label="Nhà đất"] .row { grid-template-columns: 108px 1fr auto; }
     /* tiệm xe: ảnh lớn cho thấy rõ dáng xe, hàng nút chọn loại xe luôn ở trên cùng */
     #forge[aria-label="Tiệm xe"] .row { grid-template-columns: 108px 1fr auto; }
     #forge[aria-label="Tiệm xe"] .ico { width: 104px; height: 84px; object-fit: cover; padding: 0; }
@@ -240,7 +245,7 @@
     #forge-list .shelf button[aria-pressed="true"] { color: #fff6de; background: #8a3a1e; border-color: #8a3a1e; }
     @media (max-height: 480px) { #forge[aria-label="Tiệm xe"] .lead { display: none; } }
     @media (max-width: 520px) { #forge[aria-label="Tiệm xe"] .row { grid-template-columns: 92px 1fr; } #forge[aria-label="Tiệm xe"] .ico { width: 88px; height: 76px; } #forge[aria-label="Tiệm xe"] .btns { grid-column: 1 / -1; flex-direction: row; } #forge[aria-label="Tiệm xe"] .btns button { flex: 1; } }
-    #forge[aria-label="Nhà đất"] .ico { width: 88px; height: 74px; object-fit: cover; }
+    #forge[aria-label="Nhà đất"] #forge-list .ico { width: 104px; height: 80px; object-fit: cover; padding: 0; }
     /* dãy kiểu nhà lướt trái phải */
     .swipe { --card: 76%; --gap: 10px; min-width: 0; }
     .swipe .view { position: relative; overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
@@ -267,12 +272,12 @@
     #forge-list .swipe .pip.on { background: radial-gradient(circle, #8a3a1e 0 6px, transparent 6.8px); }
     .swipe .count { font-size: 12.5px; font-weight: 600; min-width: 13em; text-align: left; }
     @media (max-width: 520px) { .swipe { --card: 84%; } .swipe .count { min-width: 0; text-align: center; } .swipe .nav { flex-direction: column; }
-      #forge[aria-label="Nhà đất"] .row { grid-template-columns: 62px 1fr; } #forge[aria-label="Nhà đất"] .ico { width: 58px; height: 52px; } #forge[aria-label="Nhà đất"] .btns { grid-column: 2; justify-self: start; } }
+      #forge[aria-label="Nhà đất"] .row { grid-template-columns: 76px 1fr; } #forge[aria-label="Nhà đất"] #forge-list .ico { width: 72px; height: 58px; } #forge[aria-label="Nhà đất"] .btns { grid-column: 2; justify-self: start; } }
     /* điện thoại nằm ngang: ảnh bên trái, chữ bên phải */
     @media (max-height: 480px) and (min-width: 521px) {
       #forge[aria-label="Nhà đất"] { width: min(720px, calc(100vw - 24px)); padding: 8px 12px; gap: 6px; }
       #forge[aria-label="Nhà đất"] .lead { display: none; } #forge[aria-label="Nhà đất"] .sell { padding-top: 5px; }
-      #forge[aria-label="Nhà đất"] .ico { height: 48px; } #forge[aria-label="Nhà đất"] .row { padding: 4px 8px; }
+      #forge[aria-label="Nhà đất"] #forge-list .ico { height: 62px; } #forge[aria-label="Nhà đất"] .row { padding: 4px 8px; }
       .house { display: grid; grid-template-columns: 44% 1fr; grid-auto-rows: min-content; align-content: center; justify-items: center; gap: 4px 0; padding: 0; }
       .house img { grid-row: 1 / span 6; height: 176px; } .house > :not(img) { grid-column: 2; }
       #forge-list .house button { margin: 0; } #forge-list .swipe .go { top: 88px; }
@@ -665,6 +670,7 @@
     #tua p { margin: 0; font-size: 12px; line-height: 1.4; opacity: 0.85; }
     /* ---- dịch chuyển nhanh (chơi thử) */
     #travel-open { padding: 6px 9px 6px 12px; display: flex; align-items: center; gap: 8px; font: 600 13.5px var(--f-chu); color: var(--giay); }
+    #travel-open svg { display: none; }
     #travel-open:hover { filter: brightness(1.15); }
     #travel-open kbd, #travel-close kbd { height: 17px; min-width: 17px; font-size: 10px; border-bottom-width: 2px; }
     body.decorating #travel, body.decorating #phone-open { display: none; }
@@ -763,7 +769,7 @@
     #decor-tabs button:hover { border-color: var(--vang); }
     #decor-tabs button.on { background: linear-gradient(180deg, var(--vang-sang), var(--vang)); border-color: #8a6420; color: var(--then); font-weight: 600; }
     #decor-items {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; overflow-y: auto; min-height: 0; padding: 8px; border-radius: 4px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; overflow-y: auto; min-height: min(330px, 38vh); align-content: start; padding: 8px; border-radius: 4px; scrollbar-width: thin; scrollbar-color: rgba(120, 82, 40, 0.55) transparent;
       color: var(--muc); background-color: var(--giay);
       background-image: radial-gradient(rgba(130, 96, 40, 0.1) 1px, transparent 1.3px), radial-gradient(rgba(255, 255, 255, 0.4) 1px, transparent 1.3px);
       background-size: 7px 7px, 11px 11px; background-position: 0 0, 3px 5px;
@@ -776,7 +782,7 @@
     #decor-items > div > button:first-child { flex: 1; }
     #decor-items small { margin-top: auto; font-size: 11.5px; font-weight: 700; color: #47701f; }
     #decor-items .poor { cursor: default; }
-    #decor-items .poor img { opacity: 0.45; }
+    #decor-items .poor img { opacity: 0.72; }
     #decor-items .poor small { color: #a8321f; }
     #decor-items .sell { padding: 3px; border-color: rgba(168, 122, 44, 0.55); font-weight: 600; cursor: pointer; }
     #decor-items p { grid-column: 1 / -1; margin: 6px 4px; font-size: 12.5px; line-height: 1.45; }
@@ -785,7 +791,7 @@
     #decor-msg.warn { color: var(--son-chu); }
     #decor-msg.flash { animation: shake 0.3s; }
     @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-    #decor .tips { margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.5; color: rgba(241, 228, 195, 0.8); display: grid; gap: 4px; }
+    #decor .tips { margin: 0; padding: 0; list-style: none; font-size: 11.5px; line-height: 1.45; color: rgba(241, 228, 195, 0.8); display: grid; gap: 3px; }
     #decor .tips kbd { height: 18px; min-width: 18px; font-size: 10.5px; padding: 0 4px; border-bottom-width: 2px; }
     #decor .btns { display: flex; gap: 6px; padding-top: 2px; border-top: 1px solid rgba(212, 168, 75, 0.22); padding-top: 10px; }
     #decor .btns button { padding: 5px 11px; font-size: 12.5px; border-radius: 6px; background: transparent; border: 1px solid rgba(212, 168, 75, 0.45); color: rgba(241, 228, 195, 0.92); }
@@ -796,7 +802,7 @@
     @media (max-width: 520px) {
       #decor { gap: 7px; padding: 11px 12px 10px; }
       #decor .tips { display: none; }
-      #decor-items { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 31%; overflow: auto hidden; }
+      #decor-items { min-height: 0; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 31%; overflow: auto hidden; }
       #decor-items p { grid-column: auto; width: calc(100vw - 80px); }
     }
     body.decorating #game canvas { cursor: pointer; }
@@ -830,9 +836,9 @@
     .touch input { user-select: text; -webkit-user-select: text; }
     .touch kbd, .touch #keys, .touch #where-sub, .touch #decor .tips { display: none; }
     .touch .wl.key { min-width: 16px; height: 16px; font-size: 0; }
-    .touch #pad { display: block; position: fixed; z-index: 2; left: 0; bottom: 0; width: 44vw; height: 62vh; touch-action: none; }
+    .touch #pad { display: block; position: fixed; z-index: 2; left: 0; bottom: 0; width: 44vw; height: 70vh; touch-action: none; }
     #stick { position: absolute; left: calc(var(--l) + 10px); bottom: calc(var(--b) + 10px); width: 124px; height: 124px; box-sizing: border-box; border-radius: 50%; pointer-events: none;
-      background: radial-gradient(circle, rgba(42, 22, 16, 0.18) 30%, rgba(42, 22, 16, 0.42)); border: 2px solid rgba(243, 220, 150, 0.6); box-shadow: 0 0 0 1px rgba(42, 22, 16, 0.5); opacity: 0.75; }
+      background: radial-gradient(circle, rgba(42, 22, 16, 0.18) 30%, rgba(42, 22, 16, 0.42)); border: 2px solid rgba(243, 220, 150, 0.6); box-shadow: 0 0 0 1px rgba(42, 22, 16, 0.5); opacity: 0.55; }
     #stick.live { opacity: 1; } #stick.run { border-color: var(--vang-sang); box-shadow: 0 0 0 4px rgba(243, 220, 150, 0.4); }
     #knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: radial-gradient(circle at 40% 32%, var(--vang-sang), var(--vang) 62%, #a87a2c); border: 2px solid rgba(74, 36, 16, 0.8); box-sizing: border-box; box-shadow: 0 3px 8px rgba(20, 10, 4, 0.4); }
     .touch #use:not([hidden]) { display: grid; place-items: center; position: fixed; z-index: 3; right: var(--r); bottom: var(--b); width: 84px; height: 84px; padding: 0; border-radius: 50%; touch-action: none;
@@ -870,6 +876,7 @@
     .touch #stall button:not(.it) { min-height: 38px; }
     .touch.paneled #toast { top: auto; bottom: var(--b); }
     .touch #decor-tabs, .touch #inv-tabs { scrollbar-width: none; }
+    .touch #decor-items { min-height: 0; }
     .touch #forge-list .dots button { min-height: 0; width: 30px; height: 30px; }
     .touch #inv-grid .slot { touch-action: pan-y; }
     .touch.inv-open #hotbar { z-index: 6; }
@@ -884,30 +891,42 @@
     /* điện thoại nằm ngang: màn hình thấp, cột phải xếp thành hai cột */
     @media (orientation: landscape) and (max-height: 560px) {
       .touch #side { display: grid; grid-template-columns: auto auto; align-items: start; justify-items: end; gap: 6px; }
-      .touch #clock { grid-area: 1 / 1 / 2 / 3; } .touch #vitals { grid-area: 2 / 2 / 6 / 3; } .touch #minimap { grid-area: 2 / 1; } .touch #travel-open { grid-column: 1; } .touch #decor-open { grid-column: 1; }
+      .touch #clock { grid-area: 1 / 1; } .touch #vitals { grid-area: 1 / 2; } .touch #minimap { grid-area: 2 / 1 / 3 / 3; } .touch #decor-open { grid-area: 3 / 1 / 4 / 3; }
       /* chừa chỗ cho nút tròn và các nút việc ở góc dưới */
-      .touch #clock { padding: 6px 10px; font-size: 14px; } .touch #clock img { width: 20px; height: 20px; } .touch #sky-name { display: none; }
-      .touch #vitals { width: 124px; padding: 5px 8px 6px; gap: 3px; } .touch #vital-rows { gap: 0; } .touch #minimap canvas { width: 106px; height: 78px; }
-      .touch :is(#sick, #tipsy):not([hidden]) { position: fixed; z-index: 2; top: var(--t); left: calc(var(--l) + 150px); right: calc(var(--r) + 212px); width: fit-content; max-width: 330px; margin: 0 auto; box-sizing: border-box; padding: 3px 11px; align-items: center; font-size: 13px; background: rgba(61, 26, 17, 0.92); border: 1px solid rgba(212, 168, 75, 0.55); border-radius: 8px; }
+      .touch #place { display: none; } /* vào khu nào đã có bảng tên hiện giữa màn hình */
+      .touch #clock { box-sizing: border-box; height: 36px; padding: 4px 10px; gap: 6px; font-size: 13.5px; } .touch #clock img { width: 19px; height: 19px; } .touch #sky-name { display: none; }
+      .touch #vitals { box-sizing: border-box; width: auto; height: 36px; padding: 4px 10px; display: flex; align-items: center; gap: 11px; } .touch #purse { display: flex; gap: 5px; padding: 0; border: 0; } .touch #money { font-size: 14.5px; } .touch #vital-rows { display: flex; gap: 8px; }
+      .touch .vital { grid-template-columns: 22px; justify-items: center; gap: 2px; } .touch .vital b, .touch .vital span:not(.track) { display: none; } .touch .vital .track { width: 22px; height: 5px; } .touch #vital-rows svg { width: 16px; height: 16px; }
+      .touch #minimap { padding: 4px; } .touch #minimap canvas { width: 92px; height: 64px; }
+      .touch :is(#sick, #tipsy):not([hidden]) { position: fixed; z-index: 2; top: calc(var(--t) + 44px); left: calc(var(--l) + 220px); right: calc(var(--r) + 112px); width: fit-content; max-width: 330px; margin: 0 auto; box-sizing: border-box; padding: 3px 11px; align-items: center; font-size: 13px; background: rgba(61, 26, 17, 0.92); border: 1px solid rgba(212, 168, 75, 0.55); border-radius: 8px; }
       .touch #sick:not([hidden]) { display: grid; grid-template-columns: 16px minmax(0, auto) auto; gap: 0 8px; min-height: 44px; }
       .touch #sick svg { grid-row: 1 / 3; } .touch #sick small { grid-column: 2; } .touch #sick-pill:not([hidden]) { grid-area: 1 / 3 / 3 / 4; margin: 0; min-height: 36px; }
-      .touch #tipsy:not([hidden]) { display: grid; grid-template-columns: 16px auto 64px; gap: 1px 8px; padding: 5px 11px; } .touch #tipsy small { grid-column: 2 / 4; } .touch #tipsy .track { grid-column: 3; } .touch #vitals:has(#sick:not([hidden])) #tipsy { top: calc(var(--t) + 50px); left: calc(var(--l) + 178px); right: calc(var(--r) + 254px); }
+      .touch #tipsy:not([hidden]) { display: grid; grid-template-columns: 16px auto 64px; gap: 1px 8px; padding: 5px 11px; } .touch #tipsy small { grid-column: 2 / 4; } .touch #tipsy .track { grid-column: 3; } .touch #vitals:has(#sick:not([hidden])) #tipsy { top: calc(var(--t) + 44px); }
+      /* vừa ốm vừa say: hai thanh nằm cạnh nhau, không đè lên tên nhân vật */
+      .touch #side:has(#sick:not([hidden])) #tipsy:not([hidden]) { width: 84px; min-height: 44px; margin: 0; grid-template-columns: 16px 1fr; } .touch #side:has(#sick:not([hidden])) #tipsy :is(span:not(.track), small) { display: none; } .touch #side:has(#sick:not([hidden])) #tipsy .track { grid-column: 2; } .touch #side:has(#tipsy:not([hidden])) #sick:not([hidden]) { left: calc(var(--l) + 310px); margin: 0; } .touch #side:has(#tipsy:not([hidden])) #sick:has(#sick-pill:not([hidden])) small { display: none; } .touch #side:has(#tipsy:not([hidden])) #sick-pill { padding: 0 10px; }
       .touch.paneled:not(:has(#phone:not([hidden]))) :is(#side, #place) { visibility: hidden; }
       .touch.paneled #toast { top: var(--t); bottom: auto; max-width: calc(100vw - 250px); }
-      .touch #forge { width: 760px; } .touch #forge .sell { padding-top: 5px; } .touch #forge .head, .touch #stall .head, .touch #book .head, .touch #info .head, .touch #fishbook .head { margin: -3px 0; }
+      .touch #forge { width: 760px; } .touch #forge .sell { padding-top: 5px; flex-wrap: nowrap; } .touch #forge-wallet { flex: 1 1 0; } .touch #forge .head, .touch #stall .head, .touch #book .head, .touch #info .head, .touch #fishbook .head { margin: -3px 0; }
       .touch #khen { flex-direction: row; gap: 12px; padding: 0 var(--r) 0 var(--l); } .touch #khen .sheet { min-width: 0; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); overflow: hidden auto; } .touch #khen > button { flex: none; }
-      .touch #phone-open:not([hidden]) { position: fixed; top: calc(var(--t) + 44px); left: calc(var(--l) + 120px); width: 50px; height: 50px; padding: 0; justify-content: center; border-radius: 50%; } .touch #phone-open span { display: none; } .touch #phone-open svg { width: 24px; height: 24px; }
-      .touch #travel-open { position: fixed; top: calc(var(--t) + 49px); left: calc(var(--l) + 120px); } .touch #side:has(#phone-open:not([hidden])) #travel-open { left: calc(var(--l) + 178px); } .touch #side:has(#sick:not([hidden])):has(#tipsy:not([hidden])) #travel-open { top: calc(var(--t) + 142px); left: auto; right: calc(var(--r) + 130px); }
+      /* hàng nút tròn ở góc trên trái: ảnh nhân vật, toàn màn hình, dịch chuyển, điện thoại */
+      .touch #picker { top: var(--t); padding: 3px; } .touch #picker-coins button.on { width: 38px; height: 38px; }
+      .touch #full:not([hidden]), .touch #travel-open, .touch #phone-open:not([hidden]) { box-sizing: border-box; position: fixed; top: var(--t); width: 44px; height: 44px; min-height: 0; padding: 0; justify-content: center; border-radius: 50%; }
+      .touch #full:not([hidden]) { left: calc(var(--l) + 52px); } .touch #travel-open { left: calc(var(--l) + 102px); } .touch #phone-open:not([hidden]) { left: calc(var(--l) + 152px); } .touch #full[hidden] ~ #side #travel-open { left: calc(var(--l) + 52px); } .touch #full[hidden] ~ #side #phone-open:not([hidden]) { left: calc(var(--l) + 102px); }
+      .touch #phone-open span, .touch #travel-open span { display: none; } .touch #phone-open svg, .touch #travel-open svg { display: block; width: 23px; height: 23px; color: var(--vang-sang); } .touch #phone-open.live svg { color: var(--then); }
+      .touch #guide { top: calc(var(--t) + 52px); width: 210px; background: rgba(42, 22, 16, 0.7); } .touch #guide-fold { min-height: 36px; padding: 4px 11px; } .touch #guide-fold b { font-size: 14px; }
+      .touch #tool-slots { --s: clamp(33px, calc((100vw - 452px) / 8), 44px); } .touch #hotbar { padding: 4px 5px; gap: 4px; }
+      .touch .wl.who.me { font-size: 13px; }
       .touch #acts { bottom: calc(var(--b) + clamp(58px, calc((100vw - 452px) / 8 + 24px), 74px)); gap: 7px; z-index: 5; } .touch #acts button { min-height: 42px; }
       .touch #inv { top: 6px; transform: translateX(-50%); max-height: calc(100vh - 78px); max-height: calc(100dvh - 78px); gap: 6px; padding: 10px 12px; }
       .touch #inv .head { min-height: 0; } .touch #inv h2 { font-size: 19px; } .touch #inv-tip { display: none; } .touch #inv-grid { min-height: 0; max-height: none; } .touch #inv-detail { max-height: none; }
-      .touch #inv-tabs { flex-wrap: nowrap; overflow-x: auto; } .touch #inv-tabs button { flex: none; }
-      .touch:not(.paneled) #toast { top: calc(var(--t) + 2px); left: calc(var(--l) + 128px); right: calc(var(--r) + 286px); width: fit-content; max-width: none; margin: 0 auto; transform: none; animation: none; font-size: 13px; }
+      .touch #inv-tabs { flex-wrap: nowrap; overflow-x: auto; flex: none; } .touch #inv-tabs button { flex: none; }
+      .touch:not(.paneled) #toast { top: calc(var(--t) + 44px); left: calc(var(--l) + 220px); right: calc(var(--r) + 112px); width: fit-content; max-width: none; margin: 0 auto; transform: none; animation: none; font-size: 13px; }
       .touch #forge .lead { font-size: 12px; } .touch #forge, .touch #stall, .touch #book, .touch #info { gap: 6px; padding: 10px 12px; }
       .touch #talk { gap: 6px; padding: 9px 12px; } .touch #quiz { padding: 10px 14px 12px; gap: 9px; bottom: 8px; }
       .touch #banner { top: 58px; padding: 10px 30px 12px; } .touch #banner-title { font-size: 27px; } .touch #banner-sub { margin-top: 3px; font-size: 13px; }
       .touch #decor { gap: 6px; padding: 10px; } .touch #decor-tabs { flex-wrap: nowrap; overflow-x: auto; flex: none; } .touch #decor-tabs button { flex: none; }
     }
+    @media (orientation: landscape) and (max-height: 560px) and (max-width: 720px) { .touch #clock .bar, .touch #sky-icon { display: none; } .touch #vitals { gap: 8px; } .touch #vital-rows { gap: 5px; } }
     /* điện thoại chỉ chơi khi cầm ngang: cầm dọc thì che hết, nhắc xoay máy */
     #turn { display: none; }
     @media (orientation: portrait) and (pointer: coarse) {
@@ -969,7 +988,7 @@
     <div class="col"><h1 class="gold">Tự Do Tự Lo</h1><p class="lead">Cuộc sống ở một làng quê Việt Nam</p><section id="welcome-box" class="plaque"></section></div>
   </main>
   <div id="haze"></div>
-  <div id="faint" role="status"><p><b>Ngất vì say</b><span id="faint-left"></span><small id="faint-note"></small></p></div>
+  <div id="faint" role="status"><p><b>Ngất vì say</b><span id="faint-left"></span><small id="faint-note"></small></p><button id="faint-swap" type="button" hidden>Vào vai bạn bè tới cõng</button></div>
   <div id="fade"></div>
 
   <header id="place" class="plaque"><h1 id="where" class="gold">Xóm quê</h1><p id="where-sub"></p></header>
@@ -997,7 +1016,7 @@
     <div id="sick" hidden><svg viewBox="0 0 20 20" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 3a2 2 0 0 1 4 0v8.500a4 4 0 1 1-4 0z" fill="#fffaf0" stroke="#7a2f45"/><circle cx="10" cy="14.500" r="2.300" fill="#e5577a"/><path d="M10 7v7" stroke="#e5577a" stroke-width="1.800"/></svg><span id="sick-name"></span><small id="sick-next"></small><button id="sick-pill" type="button" hidden>Uống thuốc <kbd>U</kbd></button></div>
   </div>
   <button id="minimap" class="plaque" type="button" hidden aria-label="Mở bản đồ lớn" title="Bấm để mở bản đồ lớn"><canvas id="minimap-cv"></canvas><kbd>M</kbd></button>
-  <button id="travel-open" class="plaque" type="button" title="Tới ngay một nơi khác (chỉ có ở bản thử)">Dịch chuyển <kbd>G</kbd></button>
+  <button id="travel-open" class="plaque" type="button" title="Tới ngay một nơi khác (chỉ có ở bản thử)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s6.500-6.200 6.500-11a6.500 6.500 0 0 0-13 0c0 4.800 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.300"/></svg><span>Dịch chuyển</span> <kbd>G</kbd></button>
   <button id="phone-open" class="plaque" type="button" hidden title="Mở điện thoại, gọi xe ôm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M10 18.4h4"/></svg><span id="phone-open-text">Điện thoại</span> <kbd>Z</kbd></button>
   <button id="decor-open" type="button" hidden>Mua và bày đồ <kbd>E</kbd></button>
   </div>

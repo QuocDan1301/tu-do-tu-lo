@@ -285,6 +285,31 @@ function paddies(c: CanvasRenderingContext2D, list: Rect[]) {
   });
 }
 
+/** Ruộng khô của người chơi: bờ đất quanh thửa, trong là đất bừa phẳng còn lấm tấm cục đất, gốc rạ. */
+function loam(c: CanvasRenderingContext2D, list: Rect[]) {
+  for (const p of list) {
+    const k = p.x * 0.37 + p.y * 1.3;
+    round(c, { x: p.x - 9, y: p.y - 9, w: p.w + 18, h: p.h + 18 }, 14, 4, "#9c7d4a");
+    round(c, { x: p.x - 7, y: p.y - 7, w: p.w + 14, h: p.h + 14 }, 13, 0, "#c0a065");
+    round(c, { x: p.x + 2, y: p.y + 2, w: p.w - 4, h: p.h - 4 }, 8, 0, "#a98458");
+    for (let i = 0; i < (p.w * p.h) / 1500; i++) {
+      const x = p.x + 16 + rnd(k + i) * (p.w - 32), y = p.y + 12 + rnd(k + i * 1.9 + 7) * (p.h - 24);
+      if (i % 3) soft(c, x, y, 12 + rnd(i) * 18, 5 + rnd(i + 3) * 7, i % 2 ? "196,160,112" : "120,86,52", 0.3);
+      else oval(c, x, y, 2 + rnd(i) * 2.4, 1.6 + rnd(i + 5) * 1.4, i % 2 ? "#8d6a42" : "#c4a273");
+    }
+    // gốc rạ thành hàng
+    c.strokeStyle = "#d9bd7c";
+    c.lineWidth = 2;
+    for (let y = p.y + 22, r = 0; y < p.y + p.h - 12; y += 32, r++)
+      for (let x = p.x + 20 + (r % 2) * 14; x < p.x + p.w - 14; x += 29) {
+        if (rnd(k + x * 3.1 + y) < 0.35) continue;
+        c.beginPath();
+        for (const a of [-3.5, 0, 3.5]) c.moveTo(x + a * 0.4, y), c.lineTo(x + a, y - 5 - rnd(x + a) * 2);
+        c.stroke();
+      }
+  }
+}
+
 /** Mặt nhựa: viền bó vỉa, hạt nhựa lấm tấm; bãi rộng có vạch ô đỗ xe, đường thì có vạch đứt ở giữa. */
 function asphalt(c: CanvasRenderingContext2D, list: Rect[]) {
   for (const r of list) round(c, r, 10, 6, "#cbc5b6");
@@ -724,5 +749,6 @@ export function drawGround(c: CanvasRenderingContext2D, area: Area, view?: Rect)
   yards(c, g.yards, avoid);
   ponds(c, g.ponds);
   paddies(c, g.paddies);
+  loam(c, g.loam ?? []);
   beds(c, g.beds, area.seed);
 }

@@ -10,6 +10,7 @@ import type { Dir, Point } from "../../shared/world";
 import { FIRST, lotsOf, openLanes, peopleNow } from "../../shared/homes";
 import { laneId, laneName, vacantIn } from "../../shared/lanes";
 import { CHOICES, crowd, setCrowd } from "./people";
+import { fallenFriends } from "./bear";
 import { myEstate } from "./estate";
 import { tryIll } from "./sick";
 import { SICK, SICK_IDS } from "../../shared/illness";
@@ -17,7 +18,7 @@ import { kit, money, renderHud, saveKit, toast } from "./work";
 import { CENTER, CRAFT, EATS, FAIR, FEAST, FIELDS, HILL, LAKE, MARKET, RIVER, SEA, SOUTH, START_AREA, STATION, WARD, getArea } from "../../shared/village";
 
 const $ = (id: string) => document.getElementById(id)!;
-export interface Spot { area: string; spawn: Point; dir: Dir; cab?: boolean } // cab: ngồi xe ôm tới nơi
+export interface Spot { area: string; spawn: Point; dir: Dir; cab?: boolean; beside?: boolean } // cab: ngồi xe ôm tới nơi
 /** `action`: tới đứng trước chỗ làm việc đó, không có thì tới chỗ vào khu. */
 export interface Place { note?: string; label: string; area: string; action?: string; title?: string }
 
@@ -80,7 +81,7 @@ export function spotOf(p: Place): Spot {
 
 let open = false;
 let mode: Mode = "thu";
-let hooks: { here: () => string | undefined; go: (s: Spot) => void; opened: () => void; rebuilt: () => void } = { here: () => undefined, go() {}, opened() {}, rebuilt() {} };
+let hooks: { here: () => string | undefined; go: (s: Spot) => void; opened: () => void; rebuilt: () => void; tipsy: (who: "ban" | "minh") => void } = { here: () => undefined, go() {}, opened() {}, rebuilt() {}, tipsy() {} };
 
 export const isTravelOpen = () => open;
 export function openTravel(as: Mode = "thu") {
@@ -149,6 +150,18 @@ function draw() {
     ill.append(q);
   }
   list.append(heading("Thử bị bệnh"), ill);
+  // bản thử: say ngất để cõng nhau, khỏi phải uống
+  const say = document.createElement("div"), friend = button("Một người bạn say ngất cạnh bạn", "Gọi một người bạn thử đang say ngất, để cõng đi"), mine = button("Bạn say ngất", "Ngất ngay như lúc uống quá tửu lượng");
+  say.className = "spots";
+  friend.addEventListener("click", () => (closeTravel(), hooks.tipsy("ban")));
+  mine.addEventListener("click", () => (closeTravel(), hooks.tipsy("minh")));
+  say.append(friend, mine);
+  for (const { f, place } of fallenFriends()) {
+    const b = button(`Tới chỗ ${f.name}`, `${f.name} đang say ngất ở ${place}`, place);
+    b.addEventListener("click", () => (closeTravel(), hooks.go({ area: f.area, spawn: { x: f.x, y: f.y }, dir: "left", beside: true })));
+    if (f.balcony === undefined) say.append(b);
+  }
+  list.append(heading("Thử say ngất, cõng nhau"), say);
   // bản thử: có vốn để mua đất, dựng nhà mà không phải cày
   const box = document.createElement("div"), b = button("Nhận 50.000.000đ, 50 gỗ, 50 củi", "Thêm tiền và gỗ để thử mua đất, dựng nhà");
   box.className = "spots one";

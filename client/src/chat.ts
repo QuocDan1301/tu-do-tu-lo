@@ -9,7 +9,7 @@ import type { Folk, Neighbor } from "./folk";
 import type { Dine } from "./dine";
 import { S, toV } from "./g3d/core";
 import type { Label, Stage } from "./g3d/stage";
-import { CROP } from "../../shared/crops";
+import { seedName } from "../../shared/crops";
 import { DAY_MS, hourAt, seasonAt } from "../../shared/calendar";
 import { MENU, dishOf, type DishId } from "../../shared/food";
 import { isStrong } from "../../shared/tipsy";
@@ -207,7 +207,7 @@ export class Chat {
       kit.seeds[g.seed] += g.n;
       saveKit();
       renderHud();
-      this.said = `${g.say} (Nhận ${g.n} gói hạt ${CROP[g.seed].name.toLowerCase()})`;
+      this.said = `${g.say} (Nhận ${g.n} gói ${seedName(g.seed).toLowerCase()})`;
       if (!this.who) toast(speak(this.said, whoIs(this.h.base, i)), 6000);
     }
     localStorage.setItem(STORE, JSON.stringify(friends));

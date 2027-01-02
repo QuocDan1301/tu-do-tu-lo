@@ -5,9 +5,11 @@
  */
 import { TILE, FOOT_W, FOOT_H, emptyGround, finishArea, type Area, type Dir, type Door, type Point, type Rect, type Room } from "./world";
 import { PARENTS } from "./family";
-import { hasUpper, kinsOf, type House, type HouseType } from "./homes";
+import { CATEGORIES, TABLE_TOP, WARES } from "./homeware";
+import { hasUpper, houseOf, kinsOf, type House, type HouseType } from "./homes";
 
 // ---------------------------------------------------------------- ĐỒ ĐẠC
+export { CATEGORIES };
 /** san: đặt trên sàn, chắn đường đi · tham: trải sàn, đi lên được · tuong: treo trên tường hậu */
 export type Place = "san" | "tham" | "tuong";
 export interface Furniture {
@@ -20,8 +22,6 @@ export interface Furniture {
   foot: number;
   solid?: { l: number; r: number; h: number }; // vùng chặn chân (đồ đặt sàn)
 }
-
-export const CATEGORIES = ["Thờ cúng", "Bàn ghế", "Giường tủ", "Bếp & vật dụng", "Cây & thảm", "Treo tường"] as const;
 
 const san = (id: string, label: string, cat: string, w: number, h: number, foot: number, half: number, depth: number): Furniture =>
   ({ id, label, cat, place: "san", w, h, foot, solid: { l: -half, r: half, h: depth } });
@@ -38,20 +38,26 @@ export const FURNITURE: Furniture[] = [
   san("giuong_tre", "Giường tre", "Giường tủ", 112, 150, 144, 52, 100),
   san("tu_che", "Tủ chè", "Giường tủ", 144, 104, 96, 68, 26),
   san("tu_quan_ao", "Tủ quần áo", "Giường tủ", 88, 150, 142, 42, 28),
-  san("ke_tivi", "Kệ và tivi", "Giường tủ", 96, 100, 92, 44, 24),
-  san("bep_cui", "Bếp củi", "Bếp & vật dụng", 80, 64, 58, 34, 24),
-  san("chum_gao", "Chum gạo", "Bếp & vật dụng", 56, 58, 53, 18, 18),
-  san("quat_cay", "Quạt cây", "Bếp & vật dụng", 44, 92, 86, 12, 10),
-  san("chau_cay", "Chậu quất", "Cây & thảm", 56, 84, 78, 16, 12),
-  flat("chieu_coi", "Chiếu cói", "Cây & thảm", "tham", 128, 88),
-  flat("tham_do", "Thảm đỏ", "Cây & thảm", "tham", 96, 64),
+  san("ke_tivi", "Kệ và tivi", "Đồ điện", 96, 100, 92, 44, 24),
+  san("bep_cui", "Bếp củi", "Bếp", 80, 64, 58, 34, 24),
+  san("chum_gao", "Chum gạo", "Bếp", 56, 58, 53, 18, 18),
+  san("quat_cay", "Quạt cây", "Đồ điện", 44, 92, 86, 12, 10),
+  san("chau_cay", "Chậu quất", "Cây, hoa", 56, 84, 78, 16, 12),
+  flat("chieu_coi", "Chiếu cói", "Thảm", "tham", 128, 88),
+  flat("tham_do", "Thảm đỏ", "Thảm", "tham", 96, 64),
   flat("tranh_ga", "Tranh gà trống", "Treo tường", "tuong", 48, 64),
   flat("dong_ho", "Đồng hồ quả lắc", "Treo tường", "tuong", 40, 80),
   flat("lich_treo", "Lịch treo tường", "Treo tường", "tuong", 36, 52),
   flat("bang_khen", "Giấy khen", "Treo tường", "tuong", 40, 32),
   flat("cua_so", "Cửa sổ chấn song", "Treo tường", "tuong", 72, 64),
+  // đồ trong shared/homeware.ts: đổi từ ô ra px, chân đế làm tròn
+  ...WARES.map(({ id, label, cat, place, size: [w, h, d] }): Furniture => {
+    const W = Math.round(w * TILE), H = Math.round(h * TILE), half = Math.round((w * TILE) / 2);
+    return place === "san" ? san(id, label, cat, W, H, H, half, Math.round(d! * TILE)) : flat(id, label, cat, place, W, H);
+  }),
 ];
-export const furnitureOf = (id: string) => FURNITURE.find((f) => f.id === id);
+const BY_ID = new Map(FURNITURE.map((f) => [f.id, f]));
+export const furnitureOf = (id: string) => BY_ID.get(id);
 
 /** Một món đã bày: loại đồ, chỗ đặt, xoay mấy góc vuông (0 quay mặt ra cửa, 1 sang phải, 2 vào trong, 3 sang trái), có lật ngang không. */
 export interface Placed { k: string; x: number; y: number; r?: number; f?: boolean }
@@ -80,9 +86,8 @@ export function spotOn(p: Placed, u = 0, v = 0): Point {
 export function plateOn(t: Placed, at: Point): Point & { h: number } {
   const r = footprint(t), cx = r.x + r.w / 2, cy = r.y + r.h / 2, dx = at.x - cx, dy = at.y - cy;
   const k = Math.min(0.5, (r.w / 2 - 12) / Math.max(1, Math.abs(dx)), (r.h / 2 - 11) / Math.max(1, Math.abs(dy)));
-  return { x: cx + dx * k, y: cy + dy * k, h: TABLE };
+  return { x: cx + dx * k, y: cy + dy * k, h: TABLE_TOP[t.k] ?? 0.53 };
 }
-const TABLE = 0.53; // mặt bàn trà cao chừng này ô
 
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const inside = (a: Rect, b: Rect) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
@@ -90,7 +95,7 @@ const inside = (a: Rect, b: Rect) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.
 /** Khoảng trước cửa luôn để trống, để còn ra vào được. */
 export const doorZone = (r: Room): Rect => (r.open ? { x: r.doorX - 32, y: r.floor.y, w: 64, h: 48 } : { x: r.doorX - 56, y: r.floor.y + r.floor.h - 72, w: 112, h: 72 });
 /** Đồ để được ngoài ban công. */
-const OUTSIDE = new Set(["ban_tra", "ghe_tua", "ghe_dau", "ban_hoc", "sap_go", "chau_cay", "quat_cay", "tham_do"]);
+const OUTSIDE = new Set(["ban_tra", "ghe_tua", "ghe_dau", "ban_hoc", "sap_go", "chau_cay", "quat_cay", "tham_do", ...WARES.filter((w) => w.out).map((w) => w.id)]);
 export const fitsIn = (room: Room, k: string) => !room.open || OUTSIDE.has(k);
 
 /** Chỗ bước vào, bước ra cầu thang: không kê đồ. */
@@ -139,6 +144,50 @@ export function cleanDecor(room: Room, list: unknown): Placed[] {
   return out;
 }
 
+/** Vùng món đồ chiếm để xét món nào đi với món nào: đồ treo tính luôn khoảng sàn sát tường bên dưới. */
+const reachOf = (p: Placed, room: Room): Rect => {
+  const r = footprint(p);
+  return furnitureOf(p.k)!.place === "tuong" ? { ...r, h: room.wallH + 12 - r.y } : r;
+};
+/**
+ * Nhà làm rộng hay lên kiểu khác: dời đồ đang bày từ phòng `from` sang phòng `to`. Những món kê gần nhau đi cùng nhau;
+ * cụm sát tường trái, tường phải vẫn sát tường, cụm ở giữa giữ nguyên chỗ so với cửa. Món nào vướng thì nhích sang chỗ trống gần nhất.
+ * Món không còn chỗ thì vẫn trả về chỗ cũ (lúc vào phòng sẽ cất vào kho).
+ */
+export function refit(from: Room, to: Room, list: Placed[]): Placed[] {
+  const items = list.filter((p) => furnitureOf(p?.k)), more = to.floor.w - from.floor.w, L = from.floor.x, R = L + from.floor.w, NEAR = 20;
+  const box = items.map((p) => reachOf(p, from)), group = items.map((_, i) => i);
+  const root = (i: number): number => (group[i] === i ? i : (group[i] = root(group[i])));
+  for (let i = 0; i < items.length; i++) for (let j = 0; j < i; j++) if (overlap({ x: box[i].x - NEAR, y: box[i].y - NEAR, w: box[i].w + NEAR * 2, h: box[i].h + NEAR * 2 }, box[j])) group[root(i)] = root(j);
+  const edge = new Map<number, [number, number]>();
+  box.forEach((b, i) => {
+    const [l, r] = edge.get(root(i)) ?? [Infinity, -Infinity];
+    edge.set(root(i), [Math.min(l, b.x), Math.max(r, b.x + b.w)]);
+  });
+  const clustered = items.map((_, i) => {
+    const [l, r] = edge.get(root(i))!, atL = l <= L + 24, atR = r >= R - 24;
+    return atL === atR ? more / 2 : atL ? 0 : more;
+  });
+  const settle = (shift: number[]) => {
+    const done: Placed[] = [], rest: Placed[] = [];
+    items.forEach((p, i) => {
+      const q = { ...p, x: snap(p.x + shift[i]) };
+      (canPlace(to, done, q) ? done : rest).push(q);
+    });
+    return { done, rest };
+  };
+  const a = settle(clustered), b = a.rest.length ? settle(items.map(() => more / 2)) : a, { done, rest } = b.rest.length < a.rest.length ? b : a;
+  for (const p of rest) {
+    let free: Placed | undefined;
+    for (let d = GRID; d <= 240 && !free; d += GRID) for (let k = 0; k < 24 && !free; k++) {
+      const q = { ...p, x: snap(p.x + Math.cos((k * Math.PI) / 12) * d), y: snap(p.y + Math.sin((k * Math.PI) / 12) * d) };
+      if (canPlace(to, done, q)) free = q;
+    }
+    done.push(free ?? p);
+  }
+  return done;
+}
+
 // ---------------------------------------------------------------- GIAN PHÒNG
 interface RoomSpec { tw: number; th: number; style: Room["style"]; label: string; bays?: number }
 export const ROOM_SPEC: Record<HouseType, RoomSpec> = {
@@ -146,7 +195,7 @@ export const ROOM_SPEC: Record<HouseType, RoomSpec> = {
   nha_hai_gian: { tw: 11, th: 6, style: "hai_gian", label: "hai gian tường vôi, nền gạch đỏ", bays: 2 },
   nha_ba_gian: { tw: 14, th: 7, style: "ba_gian", label: "ba gian vách gỗ, nền gạch Bát Tràng", bays: 3 },
   nha_cap_bon: { tw: 9, th: 6, style: "cap_bon", label: "nhà cấp bốn, nền gạch bông" },
-  nha_san: { tw: 10, th: 6, style: "san", label: "nhà sàn vách ván, sàn gỗ" },
+  nha_san: { tw: 12, th: 6, style: "san", label: "nhà sàn vách ván, sàn gỗ" },
   nha_mai_bang: { tw: 11, th: 7, style: "gach_men", label: "nhà mái bằng, nền gạch men" },
   nha_chu_l: { tw: 13, th: 7, style: "hai_gian", label: "nhà ngói chữ L, nền gạch đỏ", bays: 3 },
   nha_hai_tang: { tw: 13, th: 8, style: "gach_men", label: "nhà hai tầng, cầu thang ở góc trong bên phải" },
@@ -163,9 +212,11 @@ export function roomOf(style: Room["style"], tw: number, th: number, bays: (fw: 
   const w = fw + SIDE * 2, h = WALL_H + fh + FRONT;
   return { room: { style, floor: { x: SIDE, y: WALL_H, w: fw, h: fh }, wallH: WALL_H, side: SIDE, front: FRONT, doorX: w / 2, doorW: DOOR_W, bays: bays(fw) }, w, h };
 }
-export function makeRoom(type: HouseType, up = false): { room: Room; w: number; h: number } {
-  const s = up ? UPPER : ROOM_SPEC[type];
-  const made = roomOf(s.style, s.tw, s.th, (fw) => Array.from({ length: (s.bays ?? 1) - 1 }, (_, i) => SIDE + (fw * (i + 1)) / s.bays!)), fl = made.room.floor;
+/** Cỡ trong nhà (ô): mỗi gian nối thêm thì rộng ra hai ô, sâu thêm một ô. */
+export const roomSize = (type: HouseType, wide = 0) => ({ tw: ROOM_SPEC[type].tw + wide * 2, th: ROOM_SPEC[type].th + wide });
+export function makeRoom(type: HouseType, up = false, wide = 0): { room: Room; w: number; h: number } {
+  const s = up ? UPPER : ROOM_SPEC[type], bays = s.bays ? s.bays + wide : 1;
+  const made = roomOf(s.style, s.tw + wide * 2, s.th + wide, (fw) => Array.from({ length: bays - 1 }, (_, i) => SIDE + (fw * (i + 1)) / bays)), fl = made.room.floor;
   if (hasUpper(type)) made.room.stair = { x: fl.x + fl.w - STAIR_W, y: fl.y, w: STAIR_W, h: STAIR_L, down: up };
   if (up) made.room.balcony = true;
   return made;
@@ -192,7 +243,7 @@ export const roomsOf = (n: number) => [insideId(n), insideId(n, true), balconyId
 
 /** Khu bên trong một ngôi nhà; `exit` là chỗ đứng ngoài sân khi bước ra. `up`: tầng trên. */
 export function interior(h: House, exit: Point, up = false): Area {
-  const { room, w, h: H } = makeRoom(h.type, up), st = room.stair, n = h.number;
+  const { room, w, h: H } = makeRoom(h.type, up, h.wide), st = room.stair, n = h.number;
   const doors: Door[] = up ? [] : [{ x: room.doorX, y: H - 34, to: `nha_${n}`, spawn: exit, face: "down", label: "Ra sân" }];
   if (st) {
     const foot = { x: st.x + st.w / 2, y: st.y + st.h + 16 }, top = { x: st.x - 16, y: st.y + 44 };
@@ -246,7 +297,7 @@ export function placedOut(b: Pick<Balcony, "house" | "flip">, p: Placed): Placed
 export function balconyOf(area: Area, n: number): Balcony | undefined {
   const id = `nha_${n}`, yard = area.id === id ? area : area.plots?.find((p) => p.area.id === id)?.area, o = yard?.objects.find((q) => q.sprite === "nha_hai_tang");
   if (!o) return undefined;
-  const at = { house: { x: o.x, y: o.y }, flip: !!o.flip }, own = porchArea(n), { room, h } = makeRoom("nha_hai_tang", true);
+  const at = { house: { x: o.x, y: o.y }, flip: !!o.flip }, own = porchArea(n), { room, h } = makeRoom("nha_hai_tang", true, houseOf(n)?.wide);
   return {
     ...at, n, area: own, high: BALCONY.high, out: o.flip ? "up" : "down",
     door: { ...porchOut(at, { x: own.spawn.x, y: 16 }), to: insideId(n, true), spawn: { x: room.doorX, y: h - 86 }, face: "up", label: "Vào nhà" },

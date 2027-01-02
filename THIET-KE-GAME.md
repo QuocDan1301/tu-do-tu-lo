@@ -120,7 +120,7 @@ Ngày chốt: 03/12/2026
     - Xã quê, theo 3 cỡ tăng dần: nhà tranh vách đất (4×2 ô) → nhà hai gian một chái bếp, mái ngói (5×2 ô) → nhà ba gian mái ngói (7×3 ô). So sánh ở `assets/buildings/so-sanh-nha-que.html`. **Đã duyệt:** cả ba nhà ở quê (nhà tranh, hai gian một chái, ba gian). Nhà phố và đồ trang trí vẫn chờ duyệt.
     - Thị xã: dãy phòng trọ mái tôn (6×2), tiệm tạp hóa (4×2), nhà ống ba tầng 2 màu (3×2). Các nhà thị xã mới có hình 2D cũ trong `client/src/art/building.js`, **chưa dựng 3D**.
     - Đồ trang trí: cây cau, cây chuối, đống rơm, chum nước, hàng rào tre, xe máy.
-    - Cây trồng (`client/src/g3d/items.ts`): 8 loại (có lúa), mỗi loại 6 dáng (hạt, mầm, cây non, cây lớn, chín, héo); nông sản và gói hạt giống.
+    - Cây trồng (`client/src/g3d/items.ts`): gói hạt giống; 56 loại cây và nông sản nặn ở `client/src/g3d/produce.ts` (rau bó, cây thân đứng, giàn leo, bụi, cây tán tròn, cây dáng riêng như chuối, dừa, thanh long), mỗi loại có các dáng hạt, mầm, cây non, cây lớn, chín, héo.
     - Đồ ở chợ (`client/src/g3d/models.ts`): 7 kiểu sạp hàng (có sạp hạt giống), nhà lồng chợ, cây đa có miếu, bảng tên chợ, biển chỉ đường, gánh hàng rong, quán nước, xe đạp, lồng gà.
     - Số ô là phần đất dự kiến công trình chiếm trên bản đồ; hình vẽ cao hơn phần chân đế.
     - Hai công cụ xem thử trong `tools/art/` và ảnh trong `assets/` là của bản 2D cũ, chỉ để tham khảo.
@@ -168,7 +168,7 @@ Ngày chốt: 03/12/2026
     | Nhà tranh | 9.000.000đ, 20 gỗ, 30 củi | 1 ngày game | 8×5 ô |
     | Nhà cấp bốn (tường xanh, mái tôn) | 15.000.000đ, 15 gỗ, 40 củi | 1 ngày game | 9×6 ô |
     | Nhà hai gian | 22.000.000đ, 40 gỗ, 50 củi | 2 ngày game | 11×6 ô |
-    | Nhà sàn (cột cao, mái lá, có thang) | 28.000.000đ, 90 gỗ, 30 củi | 2 ngày game | 10×6 ô |
+    | Nhà sàn (cột cao, mái lá, có thang) | 28.000.000đ, 90 gỗ, 30 củi | 2 ngày game | 12×6 ô |
     | Nhà mái bằng (sân thượng, bồn nước) | 35.000.000đ, 25 gỗ, 70 củi | 2 ngày game | 11×7 ô |
     | Nhà ngói chữ L | 42.000.000đ, 70 gỗ, 80 củi | 3 ngày game | 13×7 ô |
     | Nhà ba gian | 48.000.000đ, 80 gỗ, 80 củi | 3 ngày game | 14×7 ô |
@@ -176,7 +176,11 @@ Ngày chốt: 03/12/2026
     | Nhà vườn mái Thái | 95.000.000đ, 100 gỗ, 120 củi | 5 ngày game | 16×8 ô |
 
   - **Lướt xem nhà** (`client/src/swipe.ts`): mỗi kiểu nhà là một thẻ lớn có ảnh, giá, số ngày, cỡ phòng; món còn thiếu tô đỏ. Vuốt ngón tay, kéo chuột, bấm mũi tên, chấm tròn, thẻ bên cạnh, hoặc phím ← → (A D). Ở biển "ĐẤT BÁN" cũng lướt xem được, chưa có nút dựng. Thẻ đang trượt thì chưa nhận bấm, tránh dựng nhầm nhà.
-  - **Đổi kiểu nhà:** đang có nhà thì bấm F ở hòm thư, "Đổi kiểu nhà", bấm hai lần để dỡ nhà cũ. Nửa tiền dựng nhà cũ trừ vào tiền nhà mới; cây giữ nguyên, luống nào nằm dưới nền nhà mới thì thợ dọn (trả hạt, đưa nông sản chín về túi); đồ đạc vào kho; vật nuôi gửi hàng xóm tới khi xong (không ăn, không lớn, không đẻ).
+  - **Nâng cấp nhà đang ở** (luật `shared/estate.ts`, bấm F ở hòm thư):
+    - **Làm rộng:** tối đa hai lần, lần đầu nối gian bên trái, lần sau bên phải (`client/src/g3d/wings.ts`, sprite `chai_…`, chỗ đứng theo `WALLS` trong `shared/world.ts`). Mỗi lần trong nhà rộng thêm 2 ô, sâu thêm 1 ô (nhà hai tầng thì cả hai tầng). Giá khoảng 35% rồi 45% tiền dựng kiểu nhà đó, kèm gỗ, củi; thợ làm nửa số ngày dựng nhà. Trong lúc làm vẫn ở trong nhà được, vật nuôi vẫn ở chuồng. Đang đứng trong nhà lúc xong thì phòng rộng ra ngay.
+    - **Lên cấp:** lên kiểu nhà kế tiếp trong bảng trên, chỉ trả phần chênh, một nửa gỗ củi, nửa số ngày; gian đã nối vẫn còn. Lúc dựng chưa vào nhà được, vật nuôi gửi hàng xóm. Nhà hai tầng lên nhà vườn thì từ hai tầng thành một tầng, đồ tầng trên và ban công vào kho.
+    - Đồ đạc giữ nguyên (`refit` trong `shared/interior.ts`): cụm sát tường vẫn sát tường, cụm ở giữa giữ chỗ so với cửa; món vướng thì nhích sang chỗ trống gần nhất, hết chỗ mới vào kho. Luống nằm dưới gian mới thì thợ dọn, trả hạt và nông sản chín.
+  - **Đổi kiểu nhà:** đang có nhà thì bấm F ở hòm thư, "Đổi kiểu nhà", bấm hai lần để dỡ nhà cũ. Dùng khi muốn nhảy thẳng lên kiểu nhà xa hơn hoặc về kiểu khác. Nửa tiền dựng nhà cũ (tính cả gian đã nối, gian nối mất theo) trừ vào tiền nhà mới; cây giữ nguyên, luống nào nằm dưới nền nhà mới thì thợ dọn (trả hạt, đưa nông sản chín về túi); đồ đạc vào kho; vật nuôi gửi hàng xóm tới khi xong (không ăn, không lớn, không đẻ).
   - Lúc còn là đất trống thì chừa chỗ cho kiểu nhà rộng nhất, nên dựng nhà lần đầu không mất luống nào. Có nhà rồi thì đất quanh nhà trồng được hết.
   - Dân làng ở các xóm mới cũng ở các kiểu nhà này (`LIKES` trong `shared/homes.ts`); 24 nhà đầu giữ kiểu cũ.
   - Nhà xong có cổng ghi tên, hòm thư, giếng, sân, chuồng trại. **Trong nhà và trong chuồng trống trơn**, người chơi tự mua đồ đạc, con giống. Vào game là đứng ở nhà mình.
@@ -185,6 +189,7 @@ Ngày chốt: 03/12/2026
 - **Xe ôm** (`client/src/travel.ts`): bác xe ôm ở bến xe và ở góc chung mỗi xóm mới, bấm F chọn khu hoặc xóm muốn tới, 20.000đ một cuốc.
 - **Điện thoại** (`client/src/phone.ts`, giá ở `shared/phone.ts`): mua ở bưu điện Phố quán. Máy bàn phím 600.000đ (cuốc xe 25.000đ, có công đón), máy thông minh 3.500.000đ (cuốc 20.000đ, xe tới nhanh hơn); đổi máy được trừ nửa giá máy cũ. Phím Z mở máy, chọn nơi đến rồi gọi. Lên xe mới trả tiền, huỷ không mất tiền.
 - **Xe ôm tới đón** (`client/src/cab.ts`, đường chạy ở `shared/cab.ts`): bác xe ôm chạy từ đầu đường tới mép đường gần khách, đợi hai phút rưỡi, chở khách đi, tới nơi thả xuống rồi quay đầu về. Gọi trong nhà thì bác đợi ngoài đường; tự sang khu khác thì bác chạy theo. Đi xe ôm ở bến cũng được chở tới nơi như vậy.
+- **Cây bụi mọc sẵn** (`shared/verdure.ts` tính chỗ mọc, `client/src/g3d/garden.ts` nặn cây): bụi chuối hai kiểu (có buồng chín, mới trổ bắp), đu đủ, cỏ lau, cây hoa giấy mọc dựa rào và mép khu; khoai môn ở bờ ao; hàng dâm bụt, chuối hoa, hoa mười giờ, sả, dứa ven đường. Đất trống sau vườn và đồng ngoài làng cũng có. Không mọc trong sân nhà (đất để người chơi trồng), không chắn lối đi, cửa, cổng, quầy. Cây thêm vào cuối danh sách vật thể nên dữ liệu lưu cũ không đổi. Bụi chuối có buồng và đu đủ hái ăn được, mỗi cây một ngày game một lần. Không dùng bụi tre, mía trang trí.
 - **Chế độ nhẹ** (`client/src/quality.ts`): tự bật trên điện thoại (màn hình cảm ứng nhỏ), giảm độ nét, bóng đổ, số đèn, mưa, cây xa, vật nuôi. Xem thử trên máy tính bằng cách thêm `?nhe` vào địa chỉ. Chưa có nút cảm ứng để đi lại.
 - **Bố cục mỗi sân nhà:** cổng quay ra đường, lối đất đi lên, hàng cau hai bên lối, sân (đất hoặc gạch), ngôi nhà, vườn rau, giếng, cây bưởi, ao sen (đất vừa, đất rộng), khu chuồng trại, chủ nhà đứng trong sân. Chỉ cửa nhà mới bấm F.
 - **Ba cỡ đất** (cỡ đất quyết định vườn, ao, chuồng; không quyết định kiểu nhà; bảng `PLOT_SPEC` trong `shared/village.ts`):
@@ -218,7 +223,10 @@ Ngày chốt: 03/12/2026
   - **Điều kiện lên thành phố:** 3 giấy khen, trong đó ít nhất 1 loại Giỏi trở lên, rồi đỗ **thi tốt nghiệp** (20 câu cả bốn môn, từ 6,5 điểm, tốn 15 sức, mỗi ngày thi được một lần). Đủ cả thì nhận **giấy báo nhập học**. Quầy vé ở bến xe xét từng điều kiện; thành phố chưa làm nên xe chưa chạy.
   - **Học bạ** (phím B): họ tên tự đặt, điểm từng buổi, xếp loại, giấy khen đã có, điều kiện lên thành phố. Giấy khen treo tường trong nhà mở ra giấy khen mới nhất. Người làng có nhắc tới danh hiệu của người chơi.
   - **Chưa làm:** đại học trên thành phố và các nghề cần bằng cấp.
-- **Đồng ruộng** (`dong_ruong`, 40×26 ô, phía bắc trung tâm): đường đất chữ thập giữa đồng, 14 thửa lúa 3D (thửa mạ xanh, thửa sắp chín, thửa vàng trĩu bông), giữa các thửa có bờ cỏ đi được; mương nước có sen, vịt bơi, câu cá được; chòi canh, bù nhìn, đống rơm, hai con trâu, vài bác nông dân. Lúa ở đây là cảnh, chưa gieo gặt được.
+- **Đồng ruộng** (`dong_ruong`, 40×26 ô, phía bắc trung tâm): đường đất chữ thập giữa đồng, 14 thửa lúa 3D (thửa mạ xanh, thửa sắp chín, thửa vàng trĩu bông), giữa các thửa có bờ cỏ đi được; mương nước có sen, vịt bơi, câu cá được; chòi canh, bù nhìn, đống rơm, hai con trâu, vài bác nông dân. Thửa chưa ai mua thì lúa là cảnh; mua rồi thì trồng trọt được (xem dưới).
+  - **Mua ruộng** (`shared/ruong.ts`, bảng `client/src/ruong.ts`): 14 thửa, mỗi thửa có biển "Ruộng bán" ghi số thửa và số ô; lại gần bấm F (điện thoại: chạm nút) để mở bảng, mua được cả thửa khác trong bảng. Giá 200.000đ một ô: từ 3.200.000đ (16 ô) tới 9.600.000đ (48 ô). Mỗi người giữ nhiều nhất 4 thửa, bán lại được 80% giá (bấm hai lần); bán thì cây đang trồng trên đó mất theo.
+  - Mua xong, lúa cảnh được dọn, thửa thành đất trống, biển đổi sang "Ruộng nhà" kèm tên. Cả thửa trồng được lúa, rau củ, cây ăn quả với cùng luật đất, nước, mùa vụ như vườn nhà. Múc nước ở mương hoặc ba chum nước cạnh đường. Bản đồ nhỏ và bản đồ tổng ghi số thửa; bảng thông tin nhân vật có dòng "Ruộng". Người làng không đi vào ruộng của người chơi.
+  - Khi có máy chủ: thửa ruộng phải ghi chủ ở máy chủ, và cần thêm cánh đồng vì 14 thửa không đủ cho hàng trăm người.
 - **Xóm Nam** (`xom_nam`, phía nam trung tâm): khu dân cư thứ hai, một con đường có sáu nhà số 7 tới 12 đủ ba kiểu nhà. Lối từ trung tâm làng xuống nằm giữa nhà số 9 và số 11. Có góc quán nước, ghế đá, hàng cau.
 - **Hồ Trăng** (`ho_trang`, 48×30 ô, `shared/waters.ts`, mô hình `client/src/g3d/shore.ts`): từ đồng ruộng đi hết đường về phía đông. Hồ sen có bốn cầu gỗ để câu, đảo giữa hồ có cầu son và thuỷ đình, đường đi vòng quanh, thuyền nan, đàn vịt, lau sậy. Bác Ngư mua cá. Chỗ sâu nhất ở hai bên đảo.
 - **Bãi biển** (`bien_xanh`, 60×34 ô, cùng tệp): từ phố quán rẽ xuống phía nam. Bãi cát, sóng vỗ vào bờ, cầu cảng dài ra chỗ nước sâu, ba tàu cá, thuyền thúng, dù và ghế nằm (ngồi, nằm được), hải đăng sáng đèn ban đêm, núi đá vôi ngoài khơi, hải âu. Dì Biển mua cá, chị Sương bán nước. Thuyền, tàu là cảnh, chưa đi được.
@@ -231,18 +239,18 @@ Ngày chốt: 03/12/2026
 
   | Xe | Giá | Nhanh gấp mấy lần chạy bộ |
   |---|---|---|
-  | Xe đạp thồ | 1.200.000đ | 1,4 |
-  | Xe đạp mini | 2.500.000đ | 1,6 |
-  | Cup 50 (xe số) | 8.000.000đ | 1,9 |
-  | Xe máy số | 9.000.000đ | 2,1 |
-  | Dream (xe số) | 16.000.000đ | 2,3 |
-  | Sirius (xe số) | 20.000.000đ | 2,6 |
-  | Xe tay ga | 18.000.000đ | 2,5 |
-  | Vision (tay ga) | 32.000.000đ | 2,6 |
-  | Lead (tay ga) | 40.000.000đ | 2,6 |
-  | Air Blade (tay ga) | 43.000.000đ | 2,9 |
-  | Evo Grand (xe điện) | 21.000.000đ | 2,3 |
-  | Feliz (xe điện) | 26.000.000đ | 2,5 |
+  | Xe đạp thồ | 1.200.000đ | 1,2 |
+  | Xe đạp mini | 2.500.000đ | 1,4 |
+  | Cup 50 (xe số) | 8.000.000đ | 1,5 |
+  | Xe máy số | 9.000.000đ | 1,7 |
+  | Dream (xe số) | 16.000.000đ | 1,8 |
+  | Sirius (xe số) | 20.000.000đ | 2,0 |
+  | Xe tay ga | 18.000.000đ | 2,0 |
+  | Vision (tay ga) | 32.000.000đ | 2,0 |
+  | Lead (tay ga) | 40.000.000đ | 2,1 |
+  | Air Blade (tay ga) | 43.000.000đ | 2,3 |
+  | Evo Grand (xe điện) | 21.000.000đ | 1,8 |
+  | Feliz (xe điện) | 26.000.000đ | 2,0 |
 
   Tám mẫu có tên nặn riêng từng chiếc trong `client/src/g3d/motos.ts` (chỉ giống dáng, không vẽ nhãn hiệu). Tiệm xe chia bốn nhóm: xe đạp, xe số, xe tay ga, xe điện. Xe bày ở tiệm, bãi gửi xe, xe đỗ ven đường dùng cùng mẫu nhưng ít khối hơn (`parkedMoto`); xe ôm chạy Dream. Thêm mẫu mới: một dòng trong `VEHICLE`, một dòng trong `SEATING` và `TYRE`, một hàm dựng trong `MAKE`.
   Mỗi mẫu dựng thành hai nhóm: thân đứng yên và phần xoay theo cổ lái (càng, bánh trước, đầu đèn, tay lái, gương); `Bike.steer()` bẻ lái theo vòng cua, tay người lái bám theo. Đồ nghề nặn xe nằm ở `motokit.ts`: vỏ có gờ sắc (`hull`), tem dán ôm vỏ (`decal`), nẹp nổi (`trim`), đèn lõm trong hốc (`lens`). Mức giữ cho nhẹ máy: dưới 10.000 tam giác mỗi chiếc, xe đỗ dưới 7.000.
@@ -258,7 +266,9 @@ Ngày chốt: 03/12/2026
   - Tới giới hạn: nhân vật đi chữ chi, chậm hơn, người nghiêng ngả; màn hình chao theo (`Stage.sway`), máy bật chế độ bớt chuyển động thì chỉ nghiêng nhẹ. Hết chao khi vơi còn một nửa.
   - Quá giới hạn: ngất 5 giờ game (125 giây thật), giảm 10 sức khỏe, và thứ vừa uống lên một cấp. Tỉnh dậy là hết hơi men.
   - Ngừng uống 2 giờ game thì bắt đầu vơi, từ đầy tới tỉnh hẳn mất 8 giờ. Trà gừng, trà chanh, nước dừa giúp tỉnh nhanh. Còn hơi men thì không tự lái xe (vẫn gọi được xe ôm).
-  - Lúc ngất (`client/src/faint.ts`): đang ngồi bàn thì gục xuống bàn, đang đứng thì ngã xuống đất. Người lớn trong làng ở gần (bạn cùng bàn, người thân trước) chạy lại cõng về đặt lên giường: nhà mình có giường thì về nhà mình, chưa có thì về nhà bố mẹ. Không có ai thì nằm đó tới lúc tỉnh. Tải lại trang lúc đang ngất thì nằm tiếp trên giường. Khi có nhiều người chơi, bạn bè cõng nhau dùng lại đúng tư thế này (`onBack`, `Person.bear`).
+  - Lúc ngất (`client/src/faint.ts`): đang ngồi bàn thì gục xuống bàn, đang đứng thì ngã xuống đất. Người lớn trong làng ở gần (bạn cùng bàn, người thân trước) chạy lại cõng về đặt lên giường: nhà mình có giường thì về nhà mình, chưa có thì về nhà bố mẹ. Không có ai thì nằm đó tới lúc tỉnh. Tải lại trang lúc đang ngất thì nằm tiếp đúng chỗ đó. Tỉnh dậy trên lưng người ta thì bấm F mới xuống; không bấm thì được cõng về tới giường.
+  - **Cõng bạn say ngất** (`shared/bear.ts` luật, `client/src/bear.ts`): lại gần người chơi đang ngất bấm **R** để cõng, đi bộ được qua mọi khu, vào nhà, lên lầu, ra ban công; bấm R lần nữa để thả xuống bất cứ đâu, cạnh giường trống thì đặt lên giường. Đang cõng đi chậm hơn (còn 72%), không dùng dụng cụ, không lên xe, không làm việc ở quầy. Chỗ thả luôn là chỗ đứng được. Người ngất chỉ xuống được khi đã tỉnh: còn say mà bấm F thì báo chưa xuống được, tỉnh rồi bấm **F** (Xuống). Được bạn thả ở đâu thì nằm đó, dân làng không cõng đi chỗ khác. Hai người cùng ngất thì nằm cạnh nhau.
+  - Chưa có máy chủ nên "bạn bè" là các tài khoản khác trên cùng máy: sổ người ngất lưu chung ở `langphoacc.say` (giờ thật). Lúc ngất có nút "Vào vai bạn bè tới cõng" để đổi tài khoản; tài khoản kia vào thấy báo ai đang ngất ở đâu. Thử nhanh: bảng Dịch chuyển (**G**), mục "Thử say ngất, cõng nhau". Khi có máy chủ: thêm danh sách bạn bè và chỉ bạn bè mới cõng được.
   - Thực đơn ghi đã uống bao nhiêu trên giới hạn và báo trước nếu uống thêm sẽ ngất; gọi được nhiều chai một lượt, bỏ dở thì quán trả lại tiền. Cấp hiện ở bảng thông tin nhân vật. Dân làng là trẻ con, học sinh chỉ uống nước ngọt, và không ai được mời rượu bia qua bảng nói chuyện.
 - **Cụng ly**: đang cầm ly mà có người ngồi cùng bàn thì bấm E, mỗi ly một lần, +5 vui và thân thêm một chút (mỗi ngày một lần với mỗi người).
 - **Karaoke** (`shared/song.ts`, `client/src/karaoke.ts`): 16 giờ tới 1 giờ rưỡi đêm, 20.000đ một bài, 3 bài tự sáng tác. Bấm F (hoặc chạm nút) đúng lúc tiếng hát tới vạch; từ 75 điểm được khán giả thưởng 30.000–50.000đ, mỗi ngày một lần. Nhạc phát bằng tiếng tổng hợp, tắt được.
@@ -279,8 +289,8 @@ Ngày chốt: 03/12/2026
 - **Chợ làng** (`cho_lang`, 42×23 ô, mô hình ở `client/src/g3d/market.ts`): đi hết đường làng về phía trái (có biển "Chợ" chỉ đường) là tự sang chợ, không cần bấm F; từ chợ đi ra mép phải theo đường đất là về đầu làng. **Sạp nào cũng mua bán được**; các sạp chỉ để ngắm (vải, quần áo, gốm, đồ tre, đồ chơi, hoa, nón, thịt, rau, cây giống) và nhà lồng "Hàng khô" đã bỏ, hình vẫn còn trong mã để dùng khi có hàng thật. Chợ có bãi lát gạch, nhà lồng mái ngói, cây đa có miếu nhỏ, **cổng chợ** tam quan (trụ vôi, mái ngói cong, biển hai mặt, đèn lồng đỏ, đi qua được ở giữa, hai bên nối rào tre). Hai dãy sạp hai bên **lối đi chính**: hạt giống chị Hoa, chú Ba thương lái, cá bà Tư, cá cô Lan (ngay sau cổng), con giống chú Năm, quần áo cô Bích, hai sạp bánh, hai sạp trái cây; bốn gánh quýt; **hàng ăn** phía tây nam (phở, chè, quán nước, bảy bộ bàn ghế); **bãi gửi xe** phía đông nam. Người bán, khách có `key` cố định nên thêm bớt sạp không lẫn tên và mức thân quen. Đi tiếp ra mép trái chợ là sang chợ phiên.
 - **Chợ phiên — sạp của người chơi** (`shared/stall.ts`, `client/src/fair.ts`, mô hình ở `client/src/g3d/models.ts`): bãi đất nện bên trái chợ làng, hai dãy lô hai bên đường; hai lô có người bán trái cây, một gánh quýt, tám lô **"Lô trống"** cọc tre căng dây (bản online: người chơi khác thuê), bảng tên "Chợ phiên", quán nước. Lô của người chơi ở dãy trên gần lối vào; đứng trước lô bấm **F** ("Trông sạp của bạn") mở bảng sạp; F, Esc hoặc nút Đóng để đóng; lúc mở nhân vật đứng yên.
   - **Bày hàng**: bất kì món nào trong túi đồ (cỏ, củi, gỗ, cá, nông sản). Bấm "Bày hàng" ở ô trống, chọn món, số lượng (1, 5, 10, tất cả), đặt giá bằng nút − + (mỗi nấc 10% giá chợ, nút "Giá chợ" để trả về); món bày lên sạp rời khỏi túi. Ô đang bày cùng món thì bày thêm được. Mỗi ô có nút − + đổi giá và nút "Dọn về túi".
-  - **Giá chợ** = 1,5 lần giá thương lái, lò rèn thu mua (cỏ không ai thu mua nhưng bán lẻ 10.000đ/bó); đặt tối đa gấp 3 giá chợ. Bảng nói ngay giá đang đặt là "Rẻ, bán rất nhanh" / "Vừa giá chợ" / "Hơi đắt, bán chậm" / "Đắt, ít người mua" / "Quá đắt, không ai mua" và khoảng bao nhiêu món mỗi giờ.
-  - **Khách mua** chỉ lúc chợ họp, **6 giờ sáng tới 6 giờ chiều** giờ game; ở giá chợ mỗi ô bán khoảng 0,6 món/giờ × độ đông khách của sạp; rẻ hơn thì nhanh hơn (nửa giá: nhanh gấp 1,75), đắt hơn thì chậm dần, đắt gấp 2,2 trở lên thì không ai mua. Tính theo đồng hồ game nên **vắng mặt vẫn bán** (tính tối đa 30 ngày gần nhất), tua thời gian cũng bán. Không ngẫu nhiên (bản online server tính lại được y hệt). Bán hết thì ô trống ra.
+  - **Giá chợ** = giá chợ bán ra với rau quả, gạo, trứng; củi, gỗ bằng 1,25 lần giá lò rèn thu mua (củi 30.000đ một bó, gỗ 100.000đ một khúc); thứ khác 1,5 lần giá thu mua (cỏ không ai thu mua nhưng bán lẻ 10.000đ/bó); đặt tối đa gấp 3 giá chợ. Bảng nói ngay giá đang đặt là "Rẻ, bán rất nhanh" / "Vừa giá chợ" / "Hơi đắt, bán chậm" / "Đắt, ít người mua" / "Quá đắt, không ai mua" và khoảng bao nhiêu món mỗi giờ.
+  - **Khách mua** chỉ lúc chợ họp, **6 giờ sáng tới 6 giờ chiều** giờ game; ở giá chợ mỗi ô bán khoảng 0,6 món/giờ × độ đông khách của sạp (nông sản mỗi khách mua 5 kg, trứng 10 quả); rẻ hơn thì nhanh hơn (nửa giá: nhanh gấp 1,75), đắt hơn thì chậm dần, đắt gấp 2,2 trở lên thì không ai mua. Tính theo đồng hồ game nên **vắng mặt vẫn bán** (tính tối đa 30 ngày gần nhất), tua thời gian cũng bán. Không ngẫu nhiên (bản online server tính lại được y hệt). Bán hết thì ô trống ra.
   - **Hộp tiền**: tiền bán bỏ vào hộp, ra sạp bấm "Thu tiền" mới vào túi tiền. Đang ở chợ phiên thì mỗi lần khách mua có số tiền vàng bay lên trên sạp; mở game mà lúc vắng mặt có bán thì có thông báo. Bảng có mục "Vừa bán" (8 lần gần nhất).
   - **Nâng cấp sạp**: hình sạp đổi ngay, hàng bày nằm trên mẹt (bày từ 3 món có 2 chồng, từ 8 món có 3 chồng):
 
@@ -311,16 +321,16 @@ Ngày chốt: 03/12/2026
 
   | Con | Giá giống | Lớn sau | Ăn mỗi ngày | Con lớn cho | Bán con lớn | Cần |
   |---|---|---|---|---|---|---|
-  | Gà | 150.000đ | 2 ngày | 1 suất | 1 trứng mỗi ngày (40.000đ) | 320.000đ | nhà nào cũng nuôi được |
-  | Vịt | 200.000đ | 3 ngày | 1 suất | 1 trứng mỗi ngày (55.000đ) | 420.000đ | đất có ao (đất vừa, đất rộng) |
-  | Lợn | 700.000đ | 4 ngày | 2 suất | | 1.900.000đ | đất vừa, đất rộng |
-  | Bò | 2.500.000đ | 5 ngày | 4 suất | 1 chai sữa mỗi ngày (260.000đ) | 4.600.000đ | đất rộng |
-  | Trâu | 2.800.000đ | 5 ngày | 4 suất | | 5.600.000đ | đất rộng |
+  | Gà | 100.000đ | 2 ngày | 1 suất | 6 trứng mỗi ngày (3.600đ một quả) | 400.000đ | nhà nào cũng nuôi được |
+  | Vịt | 150.000đ | 3 ngày | 1 suất | 6 trứng mỗi ngày (2.800đ một quả) | 600.000đ | đất có ao (đất vừa, đất rộng) |
+  | Lợn | 800.000đ | 4 ngày | 2 suất | | 2.000.000đ | đất vừa, đất rộng |
+  | Bò | 8.000.000đ | 5 ngày | 4 suất | 1 chai sữa mỗi ngày (260.000đ) | 12.000.000đ | đất rộng |
+  | Trâu | 5.600.000đ | 5 ngày | 4 suất | | 8.000.000đ | đất rộng |
 
   - Chuồng gà vịt chứa 8 con, chuồng lợn 4 con, chuồng trâu bò 3 con.
   - Bấm F ở chuồng: có trứng, sữa thì lấy luôn; không thì mở bảng chuồng để đổ máng, xem từng con lớn tới đâu, bán (hai lần bấm).
   - Thức ăn: cám (25.000đ một bao, 4 suất) con nào cũng ăn. Gà vịt ăn thêm lúa, ngô, rau; lợn ăn rau, su hào, bí đỏ, ngô; trâu bò ăn cỏ cắt trong vườn, ngô. Máng chứa đủ ăn 3 ngày.
-  - Con vật chỉ lớn, đẻ lúc máng còn thức ăn, tính cả khi thoát game. Hết thức ăn thì đứng chờ, không chết. Mỗi con giữ tối đa 3 phần trứng, sữa chưa lấy.
+  - Con vật chỉ lớn, đẻ lúc máng còn thức ăn, tính cả khi thoát game. Hết thức ăn thì đứng chờ, không chết. Mỗi con giữ tối đa 3 ngày trứng, sữa chưa lấy. Chợ bán ra trứng gà 4.500đ, trứng vịt 3.500đ một quả.
   - Trứng, sữa bán cho chú Ba thương lái, bày ở sạp chợ phiên, nấu ở bếp; sữa uống ngay được. Bán nhà thì đàn vật nuôi tính tiền luôn.
   - **Thân thiết** (0 tới 5 tim): vuốt ve (lại gần bấm F, hoặc trong bảng chuồng) mỗi con mỗi ngày một lần được 1 tim; đặt tên lần đầu nửa tim; dọn chuồng cả đàn thêm một phần tư tim. Chuồng bẩn hoặc máng hết thì mỗi ngày mất nửa tim. Đủ 5 tim: trứng, sữa nhanh gấp rưỡi, bán được giá hơn 30%.
   - **Dọn chuồng:** nền bẩn dần, khoảng 2 ngày thì thành "bẩn quá", trứng sữa chậm còn 70% cho tới khi dọn.
@@ -331,8 +341,8 @@ Ngày chốt: 03/12/2026
     | Gà | lấy trứng trong túi cho gà mái ấp, tối đa 3 quả một mẹ | 1 ngày | mỗi trứng 1 gà con |
     | Vịt | như gà | 1,5 ngày | mỗi trứng 1 vịt con |
     | Lợn | phối giống 400.000đ, cần thân từ 2 tim | 2 ngày | 2 tới 3 lợn con |
-    | Bò | phối giống 1.200.000đ, từ 2 tim | 3 ngày | 1 bê |
-    | Trâu | phối giống 1.400.000đ, từ 2 tim | 3 ngày | 1 nghé |
+    | Bò | phối giống 4.000.000đ, từ 2 tim | 3 ngày | 1 bê |
+    | Trâu | phối giống 2.800.000đ, từ 2 tim | 3 ngày | 1 nghé |
 
     Đang ấp thì chưa đẻ thêm trứng. Ấp và mang thai chỉ tiến triển lúc máng còn thức ăn. Con non chạy theo mẹ tới khi lớn được hơn nửa.
   - Chưa có: ốm và thú y, trâu kéo cày, nâng cấp chuồng.
@@ -356,12 +366,18 @@ Ngày chốt: 03/12/2026
 - **Cửa ra nhìn từ trong nhà** (`client/src/g3d/room.ts`): cửa hai cánh, cùng màu với cửa nhìn từ ngoài sân: nhà tranh cửa liếp tre, nhà hai gian cửa gỗ sơn xanh, nhà ba gian cửa gỗ có song và đôi mắt cửa, lớp học cửa xanh có ô kính. Lại gần thì tự mở vào trong, đi xa thì khép lại.
 - **Nhặt đồ trong nhà bằng tay** (không cần mở bảng): đứng cạnh món đồ, hoặc đứng trên chiếu, thảm, bấm **R** để nhặt lên. Món đồ đi theo trước mặt, ô xanh hoặc đỏ dưới sàn cho biết đặt được hay vướng; sát tường thì tự né sang bên. **R** xoay một góc vuông (đồ treo tường thì đổi độ cao), **F** đặt xuống, **X** cất đi, **Esc** trả về chỗ cũ. Đang bê mà rời nhà thì đồ về chỗ cũ. Ngồi, nằm, bật tivi theo đúng hướng đã xoay (`r` trong `Placed`, hàm `footprint`, `spotOn` ở `shared/interior.ts`).
 - **Trang trí trong nhà:** ở nhà mình, bấm E (hoặc nút "Mua và bày đồ") để mở bảng đồ. Chọn đồ rồi bấm vào phòng để đặt: ô dưới chân xanh là đặt được, đỏ là vướng (có ghi lý do). Bấm vào đồ đã bày để nhấc lên dời chỗ; R hoặc chuột phải để xoay một góc vuông (đồ treo tường thì lật ngang); Del để cất vào kho; Esc để huỷ. "Cất hết vào kho" dọn sạch phòng.
-  - 22 món chia 6 nhóm: Thờ cúng (bàn thờ gia tiên, câu đối đỏ), Bàn ghế (sập gỗ, bàn trà ấm chén, ghế tựa, ghế đẩu, bàn học), Giường tủ (giường tre, tủ chè, tủ quần áo, kệ tivi), Bếp & vật dụng (bếp củi, chum gạo, quạt cây), Cây & thảm (chậu quất, chiếu cói, thảm đỏ), Treo tường (tranh gà trống, đồng hồ quả lắc, lịch, giấy khen, cửa sổ chấn song).
+  - 22 món có từ đầu (nhà dân làng chỉ dùng các món này; mục hiện giờ xem danh mục bên dưới): Thờ cúng (bàn thờ gia tiên, câu đối đỏ), Bàn ghế (sập gỗ, bàn trà ấm chén, ghế tựa, ghế đẩu, bàn học), Giường tủ (giường tre, tủ chè, tủ quần áo, kệ tivi), Bếp & vật dụng (bếp củi, chum gạo, quạt cây), Cây & thảm (chậu quất, chiếu cói, thảm đỏ), Treo tường (tranh gà trống, đồng hồ quả lắc, lịch, giấy khen, cửa sổ chấn song).
   - Luật đặt: đồ sàn phải nằm gọn trong sàn, không chồng lên nhau, chừa lối trước cửa, không đè chỗ người đang đứng; thảm trải dưới đồ khác được; đồ treo chỉ đặt trên tường hậu. Đồ sàn chắn đường đi; đồ cao che người đứng sau thì mờ đi. Mỗi nhà tối đa 80 món.
   - **Mua đồ** (luật `shared/furnish.ts`): nhà mới trống trơn, món nào cũng phải mua. Đặt xuống phòng mới trả tiền, chọn rồi bỏ thì không mất gì. Món đã mua cất đi nằm ở thẻ "Trong kho", lấy ra bày lại không mất tiền, hoặc bán được nửa giá (hai lần bấm).
   - Giá: bàn thờ gia tiên 2.500.000đ, câu đối đỏ 300.000đ, sập gỗ 3.500.000đ, bàn trà, ấm chén 900.000đ, ghế gỗ tựa 350.000đ, ghế đẩu 120.000đ, bàn học 1.200.000đ, giường tre 800.000đ, tủ chè 4.000.000đ, tủ quần áo 1.800.000đ, kệ và tivi 5.000.000đ, bếp củi 500.000đ, chum gạo 300.000đ, quạt cây 900.000đ, chậu quất 400.000đ, chiếu cói 200.000đ, thảm đỏ 500.000đ, tranh gà trống 250.000đ, đồng hồ quả lắc 1.500.000đ, lịch treo tường 60.000đ, giấy khen 80.000đ, cửa sổ chấn song 400.000đ.
   - Nhà dân làng có sẵn bộ đồ bày theo loại nhà (10 / 14 / 21 món, nhà đông người thêm 3 tới 10 món): dùng được (ngồi, nằm...) nhưng không dời, không lấy được.
   - Cách bày lưu trong trình duyệt ở `langpho.decor.v1`, đồ trong kho ở `langpho.kho_noi_that.v1`. Khi có server: chỉ chủ nhà (và người được cho phép) bày đồ, server kiểm tra lại bằng chính luật trong `shared/interior.ts` và `shared/furnish.ts`.
+- **Danh mục nội thất (129 món)** (`shared/homeware.ts`: mỗi món một dòng gồm tên, kích thước, giá, cách dùng), chia 10 mục: Bàn ghế, Giường tủ, Bếp, Nhà tắm, Đồ điện, Vui chơi, Cây hoa, Thảm, Treo tường, Thờ cúng. Giá từ 45.000đ (ghế nhựa đỏ) tới 18.000.000đ (đàn piano). Ảnh trong bảng mua chụp từ chính mô hình 3D.
+  - **Dùng được bằng phím F:** ngồi sofa, trường kỷ, ghế mây, ghế bập bênh (đung đưa)…; ngủ ở giường đơn, giường tầng (một người), giường gỗ, giường nệm, nệm trải sàn; nằm võng xếp, ngâm bồn tắm; nấu ăn ở bếp ga, lò vi sóng; uống nước ở tủ bếp, máy lọc nước (nước sạch, không lo đau bụng), tủ lạnh; bật tivi, máy tính, quạt, máy lạnh, máy giặt; đánh đàn piano, guitar, đàn tranh (mỗi lần một câu trong các bài karaoke); thắp hương ở tủ thờ, bàn thờ Ông Địa, bộ đỉnh đồng; kệ sách ôn bài, tủ áo và cây treo áo thay đồ, tủ ngăn kéo và két sắt mở kho. Món còn lại thì ngắm, có câu riêng.
+  - **Đèn sáng thật:** đèn cây, đèn tre, đèn ngủ, đèn tường, đèn lồng, bể cá chiếu sáng quanh nó (nhiều nhất 4 đèn gần người, máy yếu 2); dây đèn nháy chỉ có quầng sáng. Đài và dàn loa phát nhạc khe khẽ tới khi tắt hoặc rời phòng.
+  - **Ghế và bàn:** ghế rời kê cạnh bàn thì ngồi quay mặt vào bàn; ghế nặng (sofa, trường kỷ, ghế xoay…) nhìn theo hướng ghế.
+  - **Ban công** chỉ bày được đồ hợp ngoài trời (`out` trong danh mục) và vừa bề sâu ban công.
+  - Thêm món mới: thêm một dòng vào `WARES`, một hàm cùng tên vào `client/src/g3d/homeware.ts` hoặc `homeware2.ts`; màn hình, đèn, phần quay khai báo ở cuối `homeware2.ts`.
 - Tên chủ nhà hiện là người mẫu; khi có server, lô đất thuộc về người chơi.
 - **Bộ dụng cụ:** người chơi mới luôn nhận đủ 5 món ở mức Thường: cuốc, liềm, bình tưới, rìu, cần câu (người chơi cũ được phát thêm cần câu). Bấm 1 đến 5 để cầm, Space để dùng vào ô đất trước mặt (khung vàng mờ cho thấy những ô sẽ trúng). Chỉ dùng được trong vườn nhà: mọi ô đất trong rào vườn (sát rào, hai bên hông, sau lưng nhà, cạnh giếng, cạnh ao, dưới tán cây), trừ chỗ nhà, sân, lối đi, ao, chuồng trại, đồ đặt trên đất và ô có gốc cây còn đứng (luật ở `soilCells`, `freeCells` trong `shared/farm.ts`; mép ô bị lấn dưới 10 px thì vẫn trồng được); không dùng ở đường làng hay trong nhà.
   - Cuốc xới ô cỏ thành đất; chỗ có cỏ dại thì cuốc lật luôn cả cỏ (được cỏ vào túi), còn cành khô, gốc cây thì phải chặt bằng rìu trước. Cuốc vào ô đã xới (ô ngay trước mặt) thì lấp đất lại, trả về cỏ như ban đầu (mất luôn nước đã tưới), các ô đã xới khác trong tầm cuốc cũng được lấp; tốn sức như xới. Liềm phát cỏ dại (nhanh, ít tốn sức hơn cuốc). Bình tưới chỉ tưới đất đã xới (luống khô cạnh giếng, ao, chum thì còn nước là tưới, hết nước mới múc), đất ướt sẫm màu và khô lại sau 10 phút; hết nước thì đứng cạnh ao, giếng hoặc chum nước bấm Space để múc đầy. Rìu chặt cành khô và gốc cây.
@@ -441,7 +457,10 @@ Ngày chốt: 03/12/2026
 - **Thời tiết** (`shared/weather.ts`): mỗi ngày 4 buổi, mỗi buổi một kiểu trời bốc theo mùa: trời quang, nhiều mây, mưa phùn, mưa rào, mưa dông, sương mù (xuân mưa phùn, hạ mưa rào và dông, thu trong, đông âm u). Tính thẳng từ đồng hồ nên ai cũng thấy cùng một trời. Mưa tưới mọi ô đã xới, kể cả lúc vắng mặt. Đồng hồ có biểu tượng thời tiết; bảng tua (phím T) có nút tới trưa, hoàng hôn, đêm và nút chọn trời để thử.
 - **Đóng gói để gửi** (`client/dong-goi.mjs`): chạy `node dong-goi.mjs` trong `client/` thì cả game gói thành một tệp `client/dist/index.html` mở được ở bất cứ đâu, không cần máy chủ. Bản lên link dùng đúng tệp này. Tiến độ chơi lưu trong trình duyệt của từng máy; máy nào không cho lưu thì vẫn chơi được nhưng đóng trang là mất.
 - **Trang web trên GitHub Pages:** `dong-goi.mjs` chép thêm một bản ra `index.html` ở thư mục gốc, GitHub Pages (nhánh `main`, thư mục gốc) lấy tệp này làm trang chơi. Mỗi lần sửa game phải đóng gói lại rồi mới đưa lên thì trang mới đổi. Tệp `.nojekyll` để GitHub giữ nguyên tệp, đừng xoá.
-- **Chơi bằng điện thoại, máy tính bảng** (`client/src/touch.ts`, phần `body.touch` trong `client/index.html`): tự bật khi máy dùng cảm ứng hoặc vừa có ngón tay chạm vào, bấm phím đi lại thì tắt. Bên trái là cần đi lại (chạm ở đâu cần nằm ở đó, kéo hết cỡ là chạy); bên phải là nút tròn to mang hình món đang cầm (bấm, giữ như phím Space; đang chạy xe thì là còi), nút hình xe khi đã có xe, và các nút việc làm được ở chỗ đang đứng (cùng danh sách với gợi ý phím). Vuốt cảnh để xoay, chụm hai ngón để nhìn gần, xa (trong nhà vẫn cố định). Bày đồ: chọn món thì món hiện sẵn, kéo một ngón để dời, bấm "Đặt xuống" mới đặt và trả tiền. Mở bảng thì các nút chơi cất đi. Câu chỉ dẫn nhắc tới phím được đổi lời qua hàm `phone()`: viết câu mới có tên phím thì thêm vào bảng `SWAP`. Việc nào chỉ có phím mới làm được thì phải có nút cho cảm ứng. Thêm `?cham` vào địa chỉ để xem thử trên máy tính.
+- **Chơi bằng điện thoại, máy tính bảng** (`client/src/touch.ts`, phần `body.touch` trong `client/index.html`): tự bật khi máy dùng cảm ứng hoặc vừa có ngón tay chạm vào, bấm phím đi lại thì tắt. Bên trái là cần đi lại (chạm ở đâu cần nằm ở đó, đẩy quá nửa là chạy); bên phải là nút tròn to mang hình món đang cầm (bấm, giữ như phím Space; đang chạy xe thì là còi), nút hình xe khi đã có xe, và các nút việc làm được ở chỗ đang đứng (cùng danh sách với gợi ý phím). Vuốt cảnh để xoay, chụm hai ngón để nhìn gần, xa (trong nhà vẫn cố định). Bày đồ: chọn món thì món hiện sẵn, kéo một ngón để dời, bấm "Đặt xuống" mới đặt và trả tiền. Mở bảng thì các nút chơi cất đi. Câu chỉ dẫn nhắc tới phím được đổi lời qua hàm `phone()`: viết câu mới có tên phím thì thêm vào bảng `SWAP`. Việc nào chỉ có phím mới làm được thì phải có nút cho cảm ứng. Thêm `?cham` vào địa chỉ để xem thử trên máy tính.
+  - **Cần điều khiển**: đẩy nhẹ thì đi chậm, đẩy quá nửa thì chạy; ngón tay trôi ra ngoài thì cần chạy theo. Đi ngang, đi lùi thì góc nhìn đứng yên, chỉ đi chếch về phía trước góc nhìn mới xoay theo.
+  - **Chạm để đi** (`client/src/tapgo.ts`, chỉ khi chơi bằng ngón tay): chạm vào đâu thì nhân vật tự tìm đường tới đó, có vòng vàng dưới đất; xa thì chạy. Chạm quầy hàng, cửa thì tới đúng chỗ bấm được. Chạm một ô vườn thì tới đứng cạnh và quay mặt vào, chạm lần nữa đúng ô trước mặt thì dùng món đang cầm. Gạt cần, mở bảng hoặc bị vướng thì dừng.
+  - **Màn hình điện thoại**: mọi thứ gom vào một hàng mỏng trên cùng (ảnh nhân vật, toàn màn hình, dịch chuyển, điện thoại | giờ, tiền, năm chỉ số bằng hình); góc nhìn ngoài trời gần hơn (5,3 ô, máy tính 7 ô). Khoảng cách tự chụm hoặc lăn chuột được giữ khi sang khu khác, mất khi tải lại trang.
 - **Nếp sống dân làng** (`shared/routine.ts`, `client/src/folk.ts`): mỗi người có giờ riêng, sáng ra khoảng 5 tới 6 giờ rưỡi, tối về khoảng 18 giờ rưỡi tới 20 giờ; học trò và thầy cô tan học khoảng 17 giờ. Họ đi bộ về đúng cổng nhà mình, nhà ở khu khác thì ra lối dẫn về phía đó, tránh vật cản, nhường đường cho người chơi. Người trông quầy mua bán (cô Lan, thợ rèn, ba quầy chợ, quầy vé) trực cả đêm. Trời mưa thì che ô, ai đội nón rộng vành thì mặc áo mưa; đứng dưới mái thì không cần.
   - **Việc trong ngày** (`shared/life.ts`): dân làng không đứng một chỗ mà tự bốc việc theo vai và theo giờ. Chủ nhà quét sân, tưới cây, cắt cỏ, cuốc đất, kéo nước giếng, rải thóc cho gà; nông dân làm ruộng; thợ làng nghề làm hàng, nghỉ tay; khách đi xem hàng, ngồi ghế, đứng nói chuyện với nhau, mua xong xách giỏ; trẻ con chạy chơi. Người trông quầy ở nguyên chỗ (người chơi cần tìm là có), chỉ lau quầy, phe phẩy quạt, rao hàng.
   - Hai người không giành một chỗ; trời mưa thì thôi việc ngoài trời; đi ngược chiều thì lách nhau. Đang đi mà người chơi gọi thì dừng lại nói chuyện.
@@ -456,7 +475,7 @@ Ngày chốt: 03/12/2026
   - Người một nhà đứng gần nhau thì nói chuyện nhà (`homeTalk`), gọi nhau theo vai.
   - **Chủ nhà ở trong nhà** lúc trưa (khoảng 11 tới 13 giờ rưỡi), buổi tối và khi mưa rào, giông: ngồi ăn cơm ở bàn (nhà có bàn), quét nhà, ngồi nghỉ, đêm thì ngủ. Trong và ngoài dùng chung một giờ giấc nên một người không bao giờ có mặt ở hai nơi. Đang ngủ thì không bắt chuyện được. Vào nhà thì bỏ nón.
   - Ai cũng chớp mắt, đưa mắt nhìn quanh. Gặp người chơi thì vẫy tay chào (người quen hay chào hơn), câu chào nhắc tới việc đang làm.
-- **Độ nét tự chỉnh** (`client/src/quality.ts`): game đo khoảng cách giữa các khung hình. Chậm hơn khoảng 48 hình một giây thì tự vẽ bớt điểm ảnh (4 bậc: 100%, 85%, 72%, 60%); ở bậc thấp nhất còn vẽ gần hơn và tính bóng thưa hơn. Mượt lâu thì tự nét lại. Bậc đang dùng lưu ở `langpho.net.v1`. Vật chắn trước ống kính vẽ mờ một lớp, tô màu trơn cho nhẹ. Vân bề mặt đọc từ khối nhiễu tính sẵn.
+- **Độ nét tự chỉnh** (`client/src/quality.ts`): game đo khoảng cách giữa các khung hình. Chậm hơn khoảng 48 hình một giây thì tự vẽ bớt điểm ảnh. Điện thoại có 5 bậc: 2,5 / 2 / 1,6 / 1,3 / 1 điểm vẽ cho một điểm màn hình (bắt đầu ở 2); máy tính 6 bậc từ 2 xuống 0,9, bớt hiệu ứng trước rồi mới bớt nét. Ở bậc thấp nhất còn vẽ gần hơn và tính bóng thưa hơn. Mượt khoảng 5 giây thì nét lên một bậc; lên mà chậm thì lần sau chờ lâu hơn. Mỗi khung hình đều so cỡ hình với màn hình, lệch (đổi màn hình, phóng to trang, xoay điện thoại) thì khớp lại ngay. Máy tính có thêm bước làm sắc cạnh ở cuối hậu kỳ. Bậc đang dùng lưu ở `langpho.net.v3`. Vật chắn trước ống kính vẽ mờ một lớp, tô màu trơn cho nhẹ. Vân bề mặt đọc từ khối nhiễu tính sẵn.
 - **Ba bản của một vật** (`client/src/g3d/lod.ts`): nhà, cổng, hàng rào, cây, đồ đạc, con vật và người đều có bản đẹp (vẽ khi cách ống kính dưới khoảng 15 ô; người 12 ô, con vật 11 ô; máy yếu thì gần hơn), bản ít khối cho lúc ở xa, và một khối thô chỉ để đổ bóng. Bản thô làm tự động lúc dựng mô hình, làm vật mới không phải vẽ thêm gì; cây thì dùng bản ít lá riêng. Đồ thấp, rào và bụi cỏ quanh khu gộp theo mảng 10 tới 12 ô rồi cũng đổi bản theo xa gần.
 - **Vẽ nhẹ:** vật che mất nhân vật được làm mờ bằng cách chỉ tô một phần điểm con của khử răng cưa, không pha màu nhiều lớp; mặt đất rồi bầu trời vẽ sau cùng để chỗ bị che khỏi phải tính. Đo trên card Intel UHD ở 1920x1080, hai việc này giảm thời gian vẽ nhiều hơn hẳn việc bớt khối.
 - **Lịch và mùa** (`shared/calendar.ts`): đồng hồ thế giới chạy liên tục, 4 mùa Xuân, Hạ, Thu, Đông, mỗi mùa 7 ngày. Chơi thử: 1 ngày game = 10 phút thật (bản online theo thiết kế: 2 giờ thật). Góc trên bên phải màn hình có đồng hồ: biểu tượng mùa (hoa đào, mặt trời, lá vàng, mây mưa phùn), mùa, ngày, giờ. Sang mùa mới hiện thông báo kèm các loại cây trồng được mùa đó.
@@ -471,28 +490,86 @@ Ngày chốt: 03/12/2026
   - **Tua thời gian** cũng làm đói, khát, buồn dần nhưng không xuống dưới 30.
 - **Tên trên đầu** (`client/src/names.ts`): tên người chơi màu vàng, luôn hiện, đi theo đỉnh đầu lúc đứng, ngồi, nằm, chạy xe; chưa đặt tên thì ghi "Học trò làng Phố". Tên người làng màu trắng, chỉ hiện khi lại gần (nhiều nhất 5 người), đang nói thì nhường chỗ cho bong bóng lời. Đang trang trí nhà thì ẩn.
 - **Dịch chuyển nhanh (thử nghiệm)** (`client/src/travel.ts`): bấm **G** hoặc nút "Dịch chuyển" dưới bản đồ nhỏ để mở bảng; bấm một nơi là tới ngay. Có 7 khu, 8 chỗ làm việc (lò rèn, mua hạt giống, bán nông sản, bán cá, sạp của bạn, bảng tin, trường học, quầy vé xe; tới nơi là đứng sẵn trước quầy, bấm F dùng luôn), 4 lớp học, vườn và trong nhà của 12 nhà. Nơi đang đứng được viền riêng. Đang câu cá thì tự thu cần, bảng khác đang mở thì tự đóng; lúc trang trí nhà thì nút ẩn đi. Thêm khu mới thì thêm một dòng vào `GROUPS`. Bản online sẽ bỏ nút này.
-- **Hạt giống, trồng trọt, thu hoạch** (`shared/crops.ts`, phần cây trồng trong `shared/farm.ts`):
-  - Người chơi mới (và người chơi cũ khi cập nhật) được tặng 6 gói rau muống, 4 gói cải ngọt. Mua thêm ở sạp hạt giống trong chợ: chỉ bán hạt đúng mùa, mua 1 hoặc 5 gói; bảng ghi rõ mùa trồng, mấy ngày chín, mỗi lần hái được bao nhiêu, giá bán, và cảnh báo khi mùa còn ít ngày quá, gieo không kịp chín.
+- **Hạt giống, trồng trọt, thu hoạch** (56 loại; `shared/crops.ts`, phần cây trồng trong `shared/farm.ts`, hình ở `client/src/g3d/produce.ts`):
+  - Người chơi mới (và người chơi cũ khi cập nhật) được tặng 6 gói rau muống, 4 gói cải ngọt. Mua thêm ở sạp hạt giống trong chợ: rau củ đúng mùa mới bán, cây ăn quả bán quanh năm; có ba thẻ Rau, lúa / Củ quả / Trái cây, mua 1 hoặc 5 gói; bảng ghi rõ mùa trồng, mấy ngày chín, mỗi lần hái được bao nhiêu, giá bán, và cảnh báo khi mùa còn ít ngày quá, gieo không kịp chín.
   - **Túi hạt chung** trên thanh dụng cụ (mặc định ô 6, có số gói): bấm để cầm, bấm lại để đổi loại hạt (loại đúng mùa trước), qua loại cuối thì cất. Kéo riêng từng loại hạt lên thanh cũng được. Bấm ô dụng cụ là cất túi hạt.
   - **Gieo**: cầm hạt, đứng trước ô đất đã xới (khung xanh; đỏ là hạt trái mùa) bấm Space. Không tốn sức. Hết hạt loại đang cầm thì tự cất túi. Không gieo được lên đất chưa xới, ô đã có cây, hoặc hạt trái mùa.
   - **Lớn**: cây chỉ lớn trong lúc đất còn ướt; mỗi lần tưới đất ướt đúng một ngày game, nên mỗi ngày tưới một lần. Không tưới thì cây đứng im, không chết. Cây lớn qua 5 dáng: hạt mới gieo, mầm, cây non, cây lớn, chín. Cây vẫn lớn khi người chơi ở chỗ khác hay tắt game (nếu đất còn ướt).
   - **Héo**: sang mùa không thuộc mùa của cây thì cây héo (kể cả cây đang chín); bấm Space để nhổ cây héo.
-  - **Lúa** trồng trên cạn như các cây khác (gieo trên đất xới, tưới mỗi ngày), không cần ruộng nước. Lớn lên thành khóm lá mảnh, trổ đòng bông xanh, chín thì cả khóm vàng óng, bông trĩu hạt gục xuống; cầm liềm gặt được cả vùng liềm một lần. Bó lúa bán cho thương lái.
+  - **Cây ăn quả** (24 loại): trồng trên ô đất xới như cây khác, mùa nào cũng trồng được. Tưới tới khi cây lớn thì thôi, sau đó tới mùa tự ra quả, hái xong cây còn nguyên và ra lứa mới. Trái mùa thì nghỉ, không héo. Muốn bỏ thì dùng rìu đốn (6 nhát cỡ thường, được 2 củi); cuốc không phá được.
+  - **Lúa** trồng trên cạn như các cây khác (gieo trên đất xới, tưới mỗi ngày), không cần ruộng nước. Lớn lên thành khóm lá mảnh, trổ đòng bông xanh, chín thì cả khóm vàng óng, bông trĩu hạt gục xuống; cầm liềm gặt được cả vùng liềm một lần. Gặt xong thành gạo, tính theo kg.
   - **Thu hoạch**: cây chín có khung vàng; đứng trước bấm Space, cầm gì cũng hái được (trừ cần câu); cầm liềm thì gặt cả vùng liềm. Nông sản bật ra bay vào người như các vật phẩm khác. Cây ăn nhiều lứa (rau muống, cà chua) hái xong vẫn giữ cây, ra lứa mới sau vài ngày tưới; cây khác hái xong thì ô đất trống lại (vẫn là đất đã xới).
   - Đứng trước một cây thì trên cây hiện chữ nhỏ: còn mấy ngày tưới nữa thì chín, đất khô cần tưới, chín rồi, hay héo rồi.
   - Cuốc không lấp ô đang có cây ("Đang có cây, cuốc vào là hỏng cây").
-  - Nông sản xem trong kho đồ. Bán ở thương lái trong chợ: bán từng loại hoặc bán hết, giá cố định.
+  - Nông sản xem trong kho đồ. Bán ở chú Ba thương lái trong chợ: bán từng loại hoặc bán hết, giá cố định. Chú Ba cũng bán ra rau, củ quả, trái cây, gạo, trứng (thẻ riêng, mua 1 hoặc 5).
 
-  | Cây | Mùa | Chín sau (ngày tưới) | Ra lứa mới | Hạt | Mỗi lần hái | Thương lái mua |
-  |---|---|---|---|---|---|---|
-  | Lúa (lúa cạn) | Xuân, Hạ, Thu | 5 | – | 40.000đ | 2 bó | 60.000đ |
-  | Rau muống | Xuân, Hạ | 2 | sau 1 ngày | 20.000đ | 1 bó | 30.000đ |
-  | Cải ngọt | Xuân, Thu, Đông | 3 | – | 30.000đ | 1 cây | 85.000đ |
-  | Cà chua | Xuân, Hạ | 5 | sau 2 ngày | 60.000đ | 2 quả | 45.000đ |
-  | Ngô | Hạ, Thu | 4 | – | 45.000đ | 1 bắp | 150.000đ |
-  | Dưa hấu | Hạ | 6 | – | 100.000đ | 1 quả | 380.000đ |
-  | Bí đỏ | Thu, Đông | 6 | – | 80.000đ | 1 quả | 320.000đ |
-  | Su hào | Đông | 4 | – | 40.000đ | 1 củ | 140.000đ |
+  Giá theo bảng giá người chơi đưa: **Mua vào** là chợ trả cho người chơi, **Bán ra** là người chơi mua của chợ. Giá hạt giống và số kg mỗi lứa do game tự cân.
+
+  **Rau, củ quả, lúa, dưa hấu** (chết khi trái mùa):
+
+  | Cây | Mùa | Chín sau (ngày tưới) | Ra lứa mới | Gói giống | Mỗi lứa | Mua vào (1 kg) | Bán ra (1 kg) |
+  |---|---|---|---|---|---|---|---|
+  | Lúa (ra gạo) | Xuân, Hạ, Thu | 5 | – | 40.000đ | 4 kg | 30.000đ | 37.500đ |
+  | Rau muống | Xuân, Hạ | 2 | sau 1 ngày | 20.000đ | 2 kg | 12.000đ | 15.000đ |
+  | Rau cải xanh | Xuân, Thu, Đông | 3 | – | 25.000đ | 5 kg | 16.000đ | 20.000đ |
+  | Cải ngọt | Xuân, Thu, Đông | 3 | – | 25.000đ | 4 kg | 20.000đ | 25.000đ |
+  | Cải thảo | Thu, Đông | 5 | – | 35.000đ | 8 kg | 16.000đ | 20.000đ |
+  | Bắp cải | Thu, Đông | 6 | – | 40.000đ | 10 kg | 16.000đ | 20.000đ |
+  | Rau mồng tơi | Xuân, Hạ | 3 | sau 1 ngày | 25.000đ | 2 kg | 12.000đ | 15.000đ |
+  | Rau dền | Xuân, Hạ | 3 | – | 20.000đ | 6 kg | 12.000đ | 15.000đ |
+  | Rau ngót | Xuân, Hạ, Thu | 4 | sau 2 ngày | 45.000đ | 3 kg | 20.000đ | 25.000đ |
+  | Xà lách | Xuân, Thu, Đông | 3 | – | 30.000đ | 4 kg | 24.000đ | 30.000đ |
+  | Rau cần | Đông, Xuân | 4 | – | 30.000đ | 5 kg | 20.000đ | 25.000đ |
+  | Cà chua | Xuân, Hạ | 5 | sau 2 ngày | 60.000đ | 5 kg | 16.000đ | 20.000đ |
+  | Dưa chuột | Xuân, Hạ | 4 | sau 2 ngày | 50.000đ | 4 kg | 16.000đ | 20.000đ |
+  | Cà rốt | Xuân, Thu, Đông | 5 | – | 30.000đ | 9 kg | 12.000đ | 15.000đ |
+  | Khoai tây | Thu, Đông | 5 | – | 35.000đ | 8 kg | 16.000đ | 20.000đ |
+  | Khoai lang | Xuân, Hạ, Thu | 5 | – | 35.000đ | 8 kg | 16.000đ | 20.000đ |
+  | Khoai môn | Hạ, Thu | 6 | – | 45.000đ | 7 kg | 24.000đ | 30.000đ |
+  | Bí đỏ | Thu, Đông | 6 | – | 60.000đ | 18 kg | 12.000đ | 15.000đ |
+  | Bí xanh | Xuân, Hạ | 6 | – | 60.000đ | 18 kg | 12.000đ | 15.000đ |
+  | Mướp | Hạ, Thu | 5 | sau 2 ngày | 55.000đ | 4 kg | 16.000đ | 20.000đ |
+  | Su hào | Đông | 4 | – | 30.000đ | 8 kg | 12.000đ | 15.000đ |
+  | Súp lơ | Thu, Đông | 6 | – | 45.000đ | 7 kg | 24.000đ | 30.000đ |
+  | Củ cải trắng | Thu, Đông | 4 | – | 28.000đ | 8 kg | 12.000đ | 15.000đ |
+  | Hành tây | Đông, Xuân | 5 | – | 35.000đ | 8 kg | 16.000đ | 20.000đ |
+  | Hành lá | quanh năm | 3 | sau 2 ngày | 30.000đ | 2 kg | 24.000đ | 30.000đ |
+  | Tỏi | Thu, Đông | 6 | – | 50.000đ | 4 kg | 40.000đ | 50.000đ |
+  | Gừng | Xuân, Hạ | 6 | – | 55.000đ | 6 kg | 32.000đ | 40.000đ |
+  | Ớt | Xuân, Hạ, Thu | 5 | sau 3 ngày | 60.000đ | 2 kg | 40.000đ | 50.000đ |
+  | Đậu cô ve | Xuân, Thu | 4 | sau 2 ngày | 45.000đ | 4 kg | 24.000đ | 30.000đ |
+  | Đậu bắp | Hạ, Thu | 4 | sau 2 ngày | 45.000đ | 3 kg | 20.000đ | 25.000đ |
+  | Ngô ngọt | Hạ, Thu | 4 | – | 40.000đ | 9 kg | 16.000đ | 20.000đ |
+  | Dưa hấu | Hạ | 6 | – | 90.000đ | 24 kg | 12.000đ | 15.000đ |
+
+  **Cây ăn quả** (trồng một lần, hái nhiều năm):
+
+  | Cây | Mùa ra quả | Lứa đầu sau (ngày) | Ra lứa mới | Cây giống | Mỗi lứa | Mua vào (1 kg) | Bán ra (1 kg) |
+  |---|---|---|---|---|---|---|---|
+  | Chuối | quanh năm | 7 | sau 3 ngày | 250.000đ | 6 kg | 12.000đ | 15.000đ |
+  | Cam | Thu, Đông | 9 | sau 3 ngày | 450.000đ | 8 kg | 16.000đ | 20.000đ |
+  | Quýt | Đông, Xuân | 9 | sau 3 ngày | 500.000đ | 7 kg | 20.000đ | 25.000đ |
+  | Táo | Thu, Đông | 10 | sau 3 ngày | 650.000đ | 5 kg | 32.000đ | 40.000đ |
+  | Lê | Hạ, Thu | 10 | sau 3 ngày | 650.000đ | 5 kg | 32.000đ | 40.000đ |
+  | Xoài | Xuân, Hạ | 9 | sau 3 ngày | 600.000đ | 6 kg | 24.000đ | 30.000đ |
+  | Ổi | Hạ, Thu, Đông | 7 | sau 3 ngày | 400.000đ | 6 kg | 16.000đ | 20.000đ |
+  | Đu đủ | quanh năm | 6 | sau 3 ngày | 300.000đ | 7 kg | 12.000đ | 15.000đ |
+  | Thanh long | Hạ, Thu | 8 | sau 3 ngày | 450.000đ | 8 kg | 16.000đ | 20.000đ |
+  | Dứa | Xuân, Hạ | 8 | sau 4 ngày | 250.000đ | 12 kg | 12.000đ | 15.000đ |
+  | Bưởi | Thu, Đông | 10 | sau 3 ngày | 550.000đ | 7 kg | 20.000đ | 25.000đ |
+  | Nho | Hạ, Thu | 9 | sau 3 ngày | 900.000đ | 3 kg | 64.000đ | 80.000đ |
+  | Dâu tây | Đông, Xuân | 6 | sau 2 ngày | 400.000đ | 1 kg | 80.000đ | 100.000đ |
+  | Bơ | Hạ, Thu | 10 | sau 3 ngày | 700.000đ | 4 kg | 40.000đ | 50.000đ |
+  | Mít | Xuân, Hạ | 10 | sau 3 ngày | 600.000đ | 8 kg | 20.000đ | 25.000đ |
+  | Sầu riêng | Hạ, Thu | 12 | sau 3 ngày | 1.300.000đ | 3 kg | 96.000đ | 120.000đ |
+  | Chôm chôm | Hạ, Thu | 10 | sau 3 ngày | 600.000đ | 6 kg | 24.000đ | 30.000đ |
+  | Vải | Hạ | 10 | sau 2 ngày | 500.000đ | 10 kg | 24.000đ | 30.000đ |
+  | Nhãn | Hạ, Thu | 10 | sau 3 ngày | 600.000đ | 6 kg | 24.000đ | 30.000đ |
+  | Măng cụt | Hạ | 12 | sau 3 ngày | 700.000đ | 10 kg | 48.000đ | 60.000đ |
+  | Mận | Xuân, Hạ | 8 | sau 3 ngày | 500.000đ | 6 kg | 24.000đ | 30.000đ |
+  | Cóc | Thu, Đông | 8 | sau 3 ngày | 350.000đ | 9 kg | 12.000đ | 15.000đ |
+  | Chanh | quanh năm | 7 | sau 3 ngày | 350.000đ | 5 kg | 16.000đ | 20.000đ |
+  | Dừa tươi | quanh năm | 10 | sau 3 ngày | 450.000đ | 7 kg | 12.000đ | 15.000đ |
 - **Giằng co** (cá dính câu, luật ở `shared/fight.ts`, hình ở `client/src/g3d/work3d.ts`): **giữ Space để kéo cá lại gần, thả ra cho dây chùng bớt**. Trên đầu có hai thanh: thanh dày là dây căng tới đâu (vạch đỏ cuối thanh là sắp đứt), thanh mảnh màu xanh là đã kéo được bao nhiêu. Cá sắp vùng chạy thì quẫy mạnh, hiện "Cá sắp vùng!"; lúc cá vùng mà vẫn kéo thì dây căng vọt lên, đứt. Không kéo khoảng 2,4 giây lúc dây chùng thì cá nhả câu. Đang giằng co thì đứng yên tại chỗ. Trên điện thoại giữ nút tròn to.
   - **Cá càng to, càng hiếm càng khó:** mỗi loài có độ khó từ 0 tới 1 (cộng thêm khi con cá to so với loài), quyết định quãng kéo dài hay ngắn, vùng nhiều hay ít, khoẻ hay yếu. Cá nhỏ (dưới khoảng 0,3) giữ suốt cũng lên. Cá hiếm chỉ có ở chỗ nước sâu, thời gian kịp giật cũng ngắn hơn.
   - **Cần câu:** mỗi mức bớt 10,5% sức cá, kéo nhanh hơn 8%, và dễ gặp cá to hơn.
@@ -544,7 +621,7 @@ Ngày chốt: 03/12/2026
 - Đầu đường làng bên trái là đường ra chợ, đầu bên phải là đường sang trung tâm làng.
 - Lối ra có thể nằm ở cả bốn mép khu (`sideOf`, `runOut` trong `shared/world.ts`); mặt nhựa là loại đất `asphalt`. Mô hình đồng ruộng, bến xe, biển ngã tư ở `client/src/g3d/places.ts`; lúa ở `rice()` trong `client/src/g3d/land.ts`.
 - Chạy thử: mở `CHOI-THU.bat`, hoặc `npm install` (lần đầu) rồi `npm run dev`.
-- Gian phòng, danh mục đồ, luật đặt đồ và cách bày mặc định ở `shared/interior.ts`; mô hình đồ nội thất ở `client/src/g3d/furniture.ts`, tường ở `client/src/g3d/room.ts`, mặt sàn ở `client/src/ground.ts`, phần trang trí ở `client/src/decor.ts`.
+- Gian phòng, luật đặt đồ và cách bày mặc định ở `shared/interior.ts`; danh mục đồ ở `shared/homeware.ts`; mô hình đồ nội thất ở `client/src/g3d/furniture.ts`, `homeware.ts`, `homeware2.ts`, tường ở `client/src/g3d/room.ts`, mặt sàn ở `client/src/ground.ts`, phần trang trí ở `client/src/decor.ts`.
 - Dụng cụ, mức, giá rèn, sức ở `shared/tools.ts`; vườn, cỏ cây mọc sẵn, luật dùng dụng cụ ở `shared/farm.ts`; mô hình dụng cụ ở `client/src/g3d/items.ts`, cỏ cây và lò rèn ở `client/src/g3d/models.ts`; biểu tượng ở `client/src/art/tools.js`; thanh dụng cụ, bảng lò rèn ở `client/src/work.ts`; phần hình trong vườn ở `client/src/g3d/work3d.ts`.
 - Luật đi lại và cổng ở `shared/world.ts`, đường làng và các nhà ở `shared/village.ts` (danh sách `HOUSES`: số nhà, chủ nhà, kiểu nhà, xóm, mép đường). Hiện bản đồ khai báo bằng code, chưa dùng Tiled.
 

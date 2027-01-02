@@ -15,7 +15,7 @@ import { houseOf } from "../../shared/homes";
 import { PARENTS } from "../../shared/family";
 import {
   BEAST, BEASTS, BRAN_PRICE, COOP, DIRTY, HATCH, LIVE_NAME, LIVE_UNIT, LOVE_MATE, MATE, MOM_EGGS, NAME_MAX, PRODUCE_PRICE, advance, brooding, buyPet, canPat, canSweep, cleanHerd, collect, eatPerDay,
-  feed, feedCount, foodLeft, growMs, growth, hatchProblem, hearts, isGrown, mate, mateProblem, newHerd, pace, pat, petProblem, petsIn, readyIn, rename, sellPet, setEgg, sweep, usedIn, worth,
+  feed, feedCount, foodLeft, growMs, growth, hatchProblem, hearts, isGrown, mate, mateProblem, newHerd, pace, pat, petProblem, petsIn, readyIn, rename, sellPet, setEgg, sweep, usedIn, waiting, worth,
   type Beast, type Coop, type Egg, type Herd, type LiveKey, type Pet,
 } from "../../shared/livestock";
 import { BAG_NAME, unitOf, type BagKey } from "../../shared/tools";
@@ -110,7 +110,7 @@ export function openBreeder(title?: string) {
         return {
           img: petPic(b, true), name: s.young,
           lines: [
-            `Lớn sau ${s.days} ngày có ăn. ${s.give ? `Mỗi ngày cho 1 ${LIVE_UNIT[s.give]} ${low(LIVE_NAME[s.give])}, bán được ${money(PRODUCE_PRICE[s.give])}` : "Nuôi lớn để bán"}`,
+            `Lớn sau ${s.days} ngày có ăn. ${s.give ? `Mỗi ngày cho ${s.lay} ${LIVE_UNIT[s.give]} ${low(LIVE_NAME[s.give])}, bán được ${money(PRODUCE_PRICE[s.give])} một ${LIVE_UNIT[s.give]}` : "Nuôi lớn để bán"}`,
             no && !no.startsWith("Còn thiếu") ? no : `${s.name} lớn bán được ${money(s.sell)}. ${COOP[s.coop].name} đang có ${have}/${COOP[s.coop].cap} con`,
           ],
           btns: [{ text: `Mua ${money(s.cost)}`, gilt: true, off: no, run: () => {
@@ -253,7 +253,7 @@ export function openCoop(c: Coop) {
     const kid = p.preg !== undefined && m ? (hungry ? "Đang mang thai, chờ ăn" : `Đang mang thai, ${span(m.days * DAY_MS - p.preg)} nữa thì đẻ`) : "";
     if (brooding(h, p)) return "Đang ấp trứng";
     if (!s.give) return kid || "Đã lớn, bán được giá";
-    const milk = p.ready ? `Đang có ${p.ready} ${LIVE_UNIT[s.give]} ${low(LIVE_NAME[s.give])} chờ lấy` : hungry ? "Đang chờ ăn" : `${s.give === "sua" ? "Có sữa" : "Đẻ trứng"} sau ${span((DAY_MS - p.prog) / pace(h, p))}`;
+    const milk = p.ready ? `Đang có ${waiting(p)} ${LIVE_UNIT[s.give]} ${low(LIVE_NAME[s.give])} chờ lấy` : hungry ? "Đang chờ ăn" : `${s.give === "sua" ? "Có sữa" : "Đẻ trứng"} sau ${span((DAY_MS - p.prog) / pace(h, p))}`;
     return kid ? `${kid}. ${milk}` : milk;
   };
   /** Ô gõ tên, hiện ngay dưới con đang đặt. */

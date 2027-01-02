@@ -8,6 +8,7 @@ import { acquaintances } from "./chat";
 import { stall } from "./fair";
 import { myShot, openFace } from "./myface";
 import { garage, vehicleShot } from "./ride";
+import { fieldsText } from "./ruong";
 import { estateText } from "./estate";
 import { button, el, nameBox, openBook, study } from "./school";
 import { VITALS, tipsy, vital } from "./needs";
@@ -86,7 +87,7 @@ function drawInfo() {
   const bikes = el("div", "bikes");
   garage.owned.forEach((o, i) => bikes.append(el("figure", "", "", pic(vehicleShot(o.id, o.color)), el("figcaption", "", `${VEHICLE[o.id].name}${garage.owned.length > 1 && i === garage.cur ? " (đang dùng)" : ""}`))));
   own.append(garage.owned.length ? bikes : el("p", "", "Chưa có xe. Tiệm xe ở Phố quán có xe đạp, xe máy."));
-  own.append(el("dl", "", "", el("dt", "", "Nhà đất"), el("dd", "", estateText()), el("dt", "", "Vật nuôi"), el("dd", "", herdText()), el("dt", "", "Chỗ bán ở chợ"), el("dd", "", `${STALL_TIERS[stall.tier].name}${stall.tier === MAX_STALL_TIER ? " (cao nhất)" : ""}`)));
+  own.append(el("dl", "", "", el("dt", "", "Nhà đất"), el("dd", "", estateText()), el("dt", "", "Ruộng"), el("dd", "", fieldsText()), el("dt", "", "Vật nuôi"), el("dd", "", herdText()), el("dt", "", "Chỗ bán ở chợ"), el("dd", "", `${STALL_TIERS[stall.tier].name}${stall.tier === MAX_STALL_TIER ? " (cao nhất)" : ""}`)));
 
   const love = section("Hôn nhân", el("p", "", `${loveText()}.`), button("Xem", () => (closeInfo(), openLove())));
   const cards = section("Giấy tờ", ...paperList(closeInfo));

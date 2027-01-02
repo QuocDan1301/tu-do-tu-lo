@@ -9,6 +9,7 @@ import { touching } from "./touch";
 import { bindWorld, drawLand, drawWorld, openWorld } from "./worldmap";
 import { country } from "../../shared/country";
 import { isRipe } from "../../shared/crops";
+import { lookOf, paddyForSale, paddyMine } from "../../shared/ruong";
 import type { FarmState } from "../../shared/farm";
 import { outPoint } from "../../shared/placed";
 import { getArea } from "../../shared/village";
@@ -43,7 +44,7 @@ const ROOF: Record<string, [string, string]> = { nha_tranh: ["#d3a955", "#9c7430
   tiem_xe: ["#4d8fb8", "#2f5f80"], tap_hoa: ["#cf6242", "#8f3a24"], quan_com: ["#cf6242", "#8f3a24"], quan_bun: ["#6aa37a", "#2f5f45"], tiem_toc: ["#8a93b8", "#4a5278"], tram_xa: ["#d9793f", "#94471f"], buu_dien: ["#e0a93a", "#94671f"], quan_ca_phe: ["#d3a955", "#9c7430"], chua_lang: ["#b8432c", "#74281a"], thap_chuong: ["#b8432c", "#74281a"], khung_cui: ["#d3a955", "#9c7430"], lo_gom: ["#a8523a", "#5e2a1c"], gian_muop: ["#86bd4e", "#568a30"] };
 /** Công trình được ghi tên trên bản đồ lớn. */
 export const NAMES: Record<string, string> = { quan_oc: "Ốc cô Lài", quan_lau: "Lẩu chị Thu", quan_nuong: "Nướng than hoa", quan_nhau: "Quán nhậu", quay_bia: "Bia hơi", xe_tra_chanh: "Trà chanh", xe_banh_trang: "Bánh tráng nướng", san_khau: "Karaoke", toa_benh_vien: "Bệnh viện", toa_uy_ban: "Uỷ ban phường", toa_cong_an: "Công an phường", dinh_lang: "Đình làng", nha_van_hoa: "Nhà văn hoá", nha_long_cho: "Nhà lồng chợ", nha_long_kho: "Hàng khô", quan_pho: "Hàng ăn", bai_xe: "Bãi gửi xe", nha_xe: "Bến xe", truong_hoc: "Trường học", choi_ruong: "Chòi canh", tiem_xe: "Tiệm xe", tap_hoa: "Tạp hoá", quan_com: "Cơm quê", quan_bun: "Quán bún", tiem_toc: "Cắt tóc", tram_xa: "Trạm y tế", buu_dien: "Bưu điện", quan_ca_phe: "Cà phê võng", chua_lang: "Chùa làng", lo_gom: "Lò gốm", khung_cui: "Khung cửi", mieu: "Miếu", hai_dang: "Hải đăng", thuy_dinh: "Thuỷ đình", cau_cang: "Cầu cảng" };
-const TREE: Record<string, [number, string, string]> = { cay_buoi: [46, "#5f9a3f", "#3f6f2a"], cay_cau: [26, "#78ad4c", "#4c7a30"], cay_chuoi: [34, "#86bd4e", "#568a30"], cay_phuong: [58, "#e2573a", "#8f3322"], cay_da: [92, "#4f8a3c", "#345f28"], cay_dua: [40, "#6aa24a", "#476f2e"], cay_xoai: [54, "#4f8a3c", "#345f28"], cay_mit: [52, "#4c8a42", "#2f5a28"], bui_tre: [40, "#6fa24a", "#476f2e"] };
+const TREE: Record<string, [number, string, string]> = { cay_buoi: [46, "#5f9a3f", "#3f6f2a"], cay_cau: [26, "#78ad4c", "#4c7a30"], cay_chuoi: [34, "#86bd4e", "#568a30"], cay_khom_chuoi: [44, "#86bd4e", "#568a30"], cay_khom_chuoi_2: [42, "#86bd4e", "#568a30"], cay_du_du: [30, "#74ae4c", "#4b7d33"], cay_khom_lau: [26, "#c9c489", "#8f9450"], cay_hoa_giay: [34, "#e8609c", "#9c3a68"], cay_phuong: [58, "#e2573a", "#8f3322"], cay_da: [92, "#4f8a3c", "#345f28"], cay_dua: [40, "#6aa24a", "#476f2e"], cay_xoai: [54, "#4f8a3c", "#345f28"], cay_mit: [52, "#4c8a42", "#2f5a28"], bui_tre: [40, "#6fa24a", "#476f2e"] };
 const STALL: Record<string, string> = { sap_con_giong: "#d9a13a", sap_rau: "#6fae48", sap_hat_giong: "#e0a93a", sap_trai_cay: "#ef8a3c", sap_ca: "#4f9fc4", sap_gao: "#e8d9a8", sap_non: "#dcc079", sap_hoa: "#e58aa8", quan_nuoc: "#b98a55", sap_vai: "#9a7ac0", sap_quan_ao: "#4fa3ac", sap_gom: "#b8704c", sap_tre: "#a3b04c", sap_thit: "#d0605a", sap_banh: "#e6ab4a", sap_do_choi: "#ee7f9c", sap_cay: "#5fa35a", quan_pho: "#c8433a", quan_che: "#4fae8a", sap_cua_ban: "#e0483a", xe_tra_chanh: "#8fc04a", xe_banh_trang: "#d8653a", quay_bia: "#3f9a55", ban_nhau: "#b9c2c8", xe_banh_mi: "#d8483a", xe_kem: "#8fd0dc", lo_nuong: "#e8622c", ban_tron: "#a9713f", chong_tre: "#d8b968", gia_gom: "#b8704c", phoi_ca: "#d3bd88" };
 
 export function box(c: Ctx, r: Rect, radius: number, fill: string, edge?: string, line = 5) {
@@ -69,7 +70,7 @@ export function disc(c: Ctx, x: number, y: number, r: number, fill: string, edge
 
 function drawObject(c: Ctx, o: MapObject) {
   const s = o.sprite, r = solidRect(o);
-  const roof = ROOF[s], tree = TREE[s], stall = STALL[s];
+  const roof = ROOF[s] ?? ROOF[/^chai_(nha_\w+)_[tp]$/.exec(s)?.[1] ?? ""], tree = TREE[s], stall = STALL[s];
   if (s === "luong_che" && r) return box(c, r, 14, "#5c9c46", "#3f6f2a", 4);
   if (isPier(s)) {
     for (const q of piersOf(o)) box(c, q, 6, "#b98a55", "#6b4526", 5);
@@ -166,7 +167,8 @@ export function paintArea(a: Area, k: number, cut: number[] = []): HTMLCanvasEle
   }
   for (const r of g.isles ?? []) box(c, r, Math.min(r.w, r.h) * 0.3, C.grass, C.pondEdge, 7);
   for (const r of g.beds) box(c, r, 10, C.soil);
-  g.paddies.forEach((r, i) => box(c, r, 10, ["#86c052", "#dcc050", "#b4cb55", "#78b54b"][[0, 1, 2, 3, 1, 0, 3, 2][i % 8]], "#a98b55", 9));
+  for (const r of g.loam ?? []) box(c, r, 10, "#b08a5c", "#8a6a3c", 9);
+  g.paddies.forEach((r) => box(c, r, 10, ["#86c052", "#dcc050", "#b4cb55", "#78b54b"][[0, 1, 2, 3, 1, 0, 3, 2][lookOf(r) % 8]], "#a98b55", 9));
   // vật ở phía sau (trên) vẽ trước, tán cây đè lên nhà phía sau
   a.objects.map((o, i) => ({ o, i })).filter(({ i }) => !cut.includes(i)).sort((p, q) => p.o.y - q.o.y).forEach(({ o }) => drawObject(c, o));
   return cv;
@@ -180,7 +182,11 @@ export function marksOf(a: Area): Mark[] {
     const h = houseOfPlot(p.id), o = p.origin!;
     return h ? [{ ...outPoint(o, { x: o.local.spawn.x, y: p.h - 76 }), kind: h.vacant ? "trong" : h.mine || h.number === PARENTS ? "minh" : "so", text: String(h.number), sub: h.vacant ? "Đất bán" : h.mine ? (h.mine === "nha" ? "Nhà của bạn" : "Đất của bạn") : h.number === PARENTS ? "Nhà bố mẹ" : h.owner, up: !o.flip }] : [];
   });
-  return gates.concat(a.doors.map((d: Door): Mark => {
+  const fields = a.objects.flatMap(({ sprite }): Mark[] => {
+    const sale = paddyForSale(sprite), p = sale ?? paddyMine(sprite);
+    return p ? [{ x: (p.x + p.w / 2) * TILE, y: (p.y + p.h / 2) * TILE, kind: sale ? "trong" : "minh", text: String(p.n), sub: sale ? "Ruộng bán" : "Ruộng của bạn", up: false }] : [];
+  });
+  return gates.concat(fields, a.doors.map((d: Door): Mark => {
     if (/^(lop_hoc|phong)_/.test(d.to)) return { x: d.x, y: d.y, kind: "cua", text: "", up: false }; // đã có tên trường, tên toà nhà
     if (!d.action) return { x: d.x, y: d.y, kind: "cua", text: d.to.startsWith("trong_") ? (a.plots ? "" : "Cửa nhà") : d.label, up: d.to.startsWith("trong_") };
     const text = d.action === "lo_ren" ? "Lò rèn" : (d.title ?? d.label);
@@ -206,7 +212,7 @@ export const F = (px: number, w = 700) => `${w} ${px}px "Segoe UI Variable Text"
 
 /** Chỉnh số điểm ảnh cho nét theo màn hình; trả về bút vẽ tính theo px màn hình. */
 export function fitCanvas(cv: HTMLCanvasElement, W: number, H: number): Ctx {
-  const dpr = Math.min(2, window.devicePixelRatio || 1), pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+  const dpr = Math.min(3, window.devicePixelRatio || 1), pw = Math.round(W * dpr), ph = Math.round(H * dpr);
   if (cv.width !== pw || cv.height !== ph) (cv.width = pw), (cv.height = ph);
   const c = cv.getContext("2d")!;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);

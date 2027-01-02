@@ -1,9 +1,11 @@
-/* Đồ đạc trong nhà: đồ đặt sàn dựng khối (chân ở z = 0, thân lùi về -Z), thảm và đồ treo dùng hình vẽ sẵn. */
+/* Đồ đạc trong nhà: đồ đặt sàn dựng khối (chân ở z = 0, thân lùi về -Z), vài món treo và thảm cũ dùng hình vẽ sẵn. Các món mới ở homeware.ts, homeware2.ts. */
 import * as THREE from "three";
 import { ball, box, cone, cyl, lathe, ring, rod, S, svgTexture } from "./core";
+import { MAKE_1 } from "./homeware";
+import { MAKE_2, SPIN } from "./homeware2";
 import { proto } from "./models";
 import { foliage } from "./nature";
-import { blade, bush, limb, pad } from "./shapes";
+import { limb, pad } from "./shapes";
 import type { Furniture } from "../../../shared/interior";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -14,6 +16,8 @@ const legs = (p: G, w: number, h: number, d: number, z: number, t: number, c: st
 };
 
 const MAKE: Record<string, (p: G) => void> = {
+  ...MAKE_1,
+  ...MAKE_2,
   ban_tho(p) {
     box(p, 1.8, 0.1, 0.5, DEEP, 0, 1.02, -0.25);
     legs(p, 1.7, 1.02, 0.44, -0.25, 0.1, DEEP);
@@ -158,20 +162,21 @@ const MAKE: Record<string, (p: G) => void> = {
   },
 };
 
-/** Cánh quạt để riêng cho quay được. */
-function fanBlades(p: G) {
-  for (let i = 0; i < 3; i++) ball(p, 0.08, 0.13, 0.012, "#7fc4d8", Math.sin(i * 2.09) * 0.13, Math.cos(i * 2.09) * 0.13, 0, 1).rotation.z = -i * 2.09;
-}
-
+/** Món này có mô hình khối (không thì là hình vẽ phẳng). */
+export const modeled = (id: string) => id in MAKE;
 /** Món đồ ở gốc toạ độ: đồ sàn, thảm nằm trên sàn (chân ở z = 0), đồ treo đứng thẳng với đáy ở y = 0. */
 export function furnitureModel(f: Furniture): THREE.Group {
-  if (f.place === "san") {
-    const g = proto(`do_${f.id}`, MAKE[f.id] ?? ((p) => box(p, f.w / S, 0.5, 0.4, W, 0, 0, -0.2)));
-    if (f.id === "quat_cay") {
-      const fan = proto("do_quat_canh", fanBlades);
+  if (MAKE[f.id]) {
+    const g = proto(`do_${f.id}`, MAKE[f.id]), s = SPIN[f.id];
+    if (s) {
+      const fan = proto(`do_${f.id}_quay`, s.make); // phần quay để riêng
       fan.name = "canh";
-      fan.position.y = 1.16;
-      g.add(fan);
+      fan.position.set(...s.at);
+      const hold = new THREE.Group();
+      hold.scale.z = s.deep ?? 1;
+      hold.position.z = s.at[2] * (1 - (s.deep ?? 1));
+      hold.add(fan);
+      g.add(hold);
     }
     return g;
   }

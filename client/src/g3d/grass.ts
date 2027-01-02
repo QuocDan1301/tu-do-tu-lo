@@ -113,7 +113,7 @@ export function buildGrass(area: Area, at: { x: number; y: number }, paint: (c: 
   paint(c);
   const px = c.getImageData(0, 0, cw, ch).data;
   const g = area.ground, no: { r: Rect; pad: number }[] = [
-    ...[...g.yards, ...g.beds, ...(g.asphalt ?? [])].map((r) => ({ r, pad: 5 })), ...g.paddies.map((r) => ({ r, pad: 6 })), ...g.ponds.map((r) => ({ r, pad: 19 })),
+    ...[...g.yards, ...g.beds, ...(g.asphalt ?? [])].map((r) => ({ r, pad: 5 })), ...[...g.paddies, ...(g.loam ?? [])].map((r) => ({ r, pad: 6 })), ...g.ponds.map((r) => ({ r, pad: 19 })),
     ...area.objects.map((o) => solidRect(o)!).filter((r) => r && r.w > 90 && r.h > 50).concat(more).map((r) => ({ r, pad: -4 })), // nhà cửa, sạp lớn
   ];
   const halls = area.objects.filter((o) => o.sprite === "thuy_dinh");

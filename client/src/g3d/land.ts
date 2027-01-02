@@ -16,10 +16,11 @@ import { drawGround } from "../ground";
 import { LITE } from "../quality";
 import { country, outRect } from "../../../shared/country";
 import { getArea } from "../../../shared/village";
+import { lookOf } from "../../../shared/ruong";
 import { emptyGround, isSea, piersOf, runOut, solidRect, type Area, type Point, type Rect } from "../../../shared/world";
 
 /** Độ nét mặt đất: khu rộng (đường làng nối sáu sân) thì giảm bớt cho đỡ tốn bộ nhớ máy. */
-const resOf = (a: Area) => (LITE ? (a.plots ? 0.75 : 1.25) : a.plots ? 1.3 : 2);
+const resOf = (a: Area) => (LITE ? (a.street ? 1 : 1.6) : a.street ? 1.3 : 2);
 const rnd = (i: number) => {
   const v = Math.sin(i * 127.1 + 311.7) * 43758.5453;
   return v - Math.floor(v);
@@ -62,7 +63,7 @@ export class LandJob {
   private hurry = false;
   /** `door`: chỗ người chơi sẽ bước vào (ô), cỏ quanh đó gieo sẵn. `warm`: đưa ảnh lên máy vẽ trước. */
   constructor(readonly area: Area, ahead: boolean, private door?: Point, private warm?: (t: THREE.Texture) => void) {
-    const dry = dryOf(area), { w: W, h: H } = area, chunk = area.plots ? 1024 : 512;
+    const dry = dryOf(area), { w: W, h: H } = area, chunk = area.street ? 1024 : 512;
     for (let y = 0; y < H; y += chunk)
       for (let x = 0; x < W; x += chunk) {
         const view = { x, y, w: Math.min(chunk, W - x), h: Math.min(chunk, H - y) }, job: PaintJob = { area: dry, view, res: resOf(area), mini: true };
@@ -97,7 +98,7 @@ export class LandJob {
     }
     const isles = area.ground.isles ?? [], calm = [...isles, ...area.objects.flatMap(piersOf)];
     for (const [i, p] of area.ground.ponds.entries()) if (!isSea(p)) root.add(pond(p, i, isles, calm)), yield;
-    for (const [i, p] of area.ground.paddies.entries()) root.add(rice(p, i)), yield;
+    for (const p of area.ground.paddies) root.add(rice(p, lookOf(p))), yield;
     const pics: [CanvasImageSource, Rect, boolean][] = [], ground: THREE.Mesh[] = [];
     for (const { s, r } of this.sheets) {
       let t = s.get(this.hurry);
@@ -146,7 +147,7 @@ function around(c: CanvasRenderingContext2D, area: Area, at: { x: number; y: num
     const a = getArea(s.id);
     if (s.x * S - ox > area.w + rim || (s.x + s.w) * S - ox < -rim || s.y * S - oy > area.h + rim || (s.y + s.h) * S - oy < -rim) continue;
     const g = a.ground;
-    for (const r of [...g.roads, ...g.yards, ...g.beds, ...g.paddies, ...g.ponds, ...(g.asphalt ?? []), ...(g.sand ?? [])]) fill(outRect(s, r));
+    for (const r of [...g.roads, ...g.yards, ...g.beds, ...g.paddies, ...(g.loam ?? []), ...g.ponds, ...(g.asphalt ?? []), ...(g.sand ?? [])]) fill(outRect(s, r));
     if (s.id === area.id) continue;
     for (const o of a.objects) {
       const r = solidRect(o), x = r && r.x + s.x * S - ox, y = r && r.y + s.y * S - oy;
@@ -232,7 +233,7 @@ export function edging(area: Area, size = 12): { x: number; z: number; make: () 
       const x = r.x / S + m + rnd(i * 2.3 + 11) * (r.w / S - m * 2), z = r.y / S + m + rnd(i * 4.1 + 77) * Math.max(0, r.h / S - m * 2);
       add(x, z, (g) => {
         if (!tree) return wild(g, 0.16 + rnd(i + 19) * 0.2, i, x, z);
-        const t = farTree(["cay_buoi", "cay_chuoi", "cay_buoi", "cay_cau"][(i / 3) % 4]);
+        const t = farTree(["cay_khom_chuoi", "cay_buoi", "cay_khom_chuoi_2", "cay_cau", "cay_du_du", "cay_khom_chuoi", "cay_khom_lau"][(i / 3) % 7]);
         t.position.set(x, 0, z);
         t.rotation.y = i;
         t.scale.setScalar(0.85 + rnd(i) * 0.4);

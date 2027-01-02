@@ -8,7 +8,7 @@ import { phone } from "./touch";
 import { LIVE_KEYS, LIVE_UNIT, PRODUCE_PRICE } from "../../shared/livestock";
 import { gameNow } from "./clock";
 import { BAG_NAME, CAN_SIZE, FISH, FISH_IDS, SELL_PRICE, TIER_NAME, TOOL_IDS, toolEffect, toolInHand, toolLabel, worthOf, type BagKey, type ToolId } from "../../shared/tools";
-import { CROP, CROP_IDS, inSeason, seasonsText, type CropId } from "../../shared/crops";
+import { CROP, CROP_IDS, goodName, growText, inSeason, seedName, whenText, type CropId } from "../../shared/crops";
 import { RAW_GIVE, giveText } from "../../shared/needs";
 import { SEED_BAG, SLOTS, clearSlot, eatRaw, endDrag, freeSlot, hookBar, putSlot, slotOf } from "./hotbar";
 import { holdSeed, itemIcon, kit, renderHud, selectSeed, selectTool, toolIcon } from "./work";
@@ -76,15 +76,15 @@ function entries(): Entry[] {
     const spec = CROP[c];
     const ok = inSeason(c, now);
     out.push({
-      id: `hat_${c}`, bar: `hat_${c}`, cat: "hat_giong", name: `Hạt ${spec.name.toLowerCase()}`, kind: `Hạt giống · ${ok ? "đúng mùa" : "trái mùa"}`, icon: itemIcon(`hat_${c}`), count: n,
+      id: `hat_${c}`, bar: `hat_${c}`, cat: "hat_giong", name: seedName(c), kind: spec.tree ? "Cây giống · trồng quanh năm" : `Hạt giống · ${ok ? "đúng mùa" : "trái mùa"}`, icon: itemIcon(`hat_${c}`), count: n,
       held: kit.hand === c,
       lines: [
-        `Trồng mùa ${seasonsText(c)}${ok ? "" : " (mùa này chưa gieo được)"}`,
-        `Chín sau ${spec.days} ngày tưới${spec.regrow ? `, hái xong ra lứa mới sau ${spec.regrow} ngày` : ""}`,
-        `Mỗi lần hái được ${spec.yield} ${spec.unit}, thương lái mua ${money(spec.price)} một ${spec.unit}`,
-        "Cầm túi hạt, đứng trước ô đất đã xới bấm Space để gieo",
+        `${whenText(c)}${ok ? "" : " (mùa này chưa gieo được)"}`,
+        `${growText(c)[0].toUpperCase()}${growText(c).slice(1)}`,
+        `Mỗi lần hái được ${spec.yield} ${spec.unit}, chợ mua vào ${money(spec.price)} một ${spec.unit}`,
+        spec.tree ? "Cầm cây giống, đứng trước ô đất đã xới bấm Space để trồng. Không cần nữa thì dùng rìu đốn" : "Cầm túi hạt, đứng trước ô đất đã xới bấm Space để gieo",
       ],
-      action: { label: kit.hand === c ? "Cất đi, để tay không" : "Cầm túi hạt này", run: () => holdSeed(c) },
+      action: { label: kit.hand === c ? "Cất đi, để tay không" : spec.tree ? "Cầm cây giống này" : "Cầm túi hạt này", run: () => holdSeed(c) },
     });
   }
   for (const c of CROP_IDS) {
@@ -92,8 +92,8 @@ function entries(): Entry[] {
     if (!n) continue;
     const spec = CROP[c];
     out.push({
-      id: c, bar: c, cat: "nong_san", name: spec.name, kind: `Nông sản · tính theo ${spec.unit}`, icon: itemIcon(c), count: n, held: false, value: n * spec.price,
-      lines: [`Thương lái mua ${money(spec.price)} một ${spec.unit}`, "Bán cho chú Ba thương lái ở chợ làng (sạp \"Thu mua\")", RAW_GIVE[c] ? `Ăn sống được: ${giveText(RAW_GIVE[c]!)}` : "Nấu ở bếp trong nhà để ăn"],
+      id: c, bar: c, cat: "nong_san", name: goodName(c), kind: `Nông sản · tính theo ${spec.unit}`, icon: itemIcon(c), count: n, held: false, value: n * spec.price,
+      lines: [`Chợ mua vào ${money(spec.price)}, bán ra ${money(spec.retail)} một ${spec.unit}`, "Bán cho chú Ba thương lái ở chợ làng, hoặc bày ở sạp của bạn", RAW_GIVE[c] ? `Ăn sống được: ${giveText(RAW_GIVE[c]!)}` : "Nấu ở bếp trong nhà để ăn"],
       action: RAW_GIVE[c] && { label: `Ăn một ${spec.unit}`, run: () => eatRaw(c) },
     });
   }
@@ -230,5 +230,5 @@ function renderInventory() {
   $("inv-tip").textContent = phone(`Kéo món xuống thanh dụng cụ để hiện ở đó, kéo ra ngoài thanh để bỏ. Hoặc chọn món rồi bấm số 1 tới ${SLOTS}.`);
   const worth = all.reduce((n, x) => n + (x.value ?? 0), 0);
   const seeds = CROP_IDS.reduce((n, c) => n + kit.seeds[c], 0);
-  $("inv-sum").textContent = `Tiền: ${money(kit.money)} · ${seeds} gói hạt giống · Đồ bán được tất cả khoảng ${money(worth)}`;
+  $("inv-sum").textContent = `Tiền: ${money(kit.money)} · ${seeds} gói hạt, cây giống · Đồ bán được tất cả khoảng ${money(worth)}`;
 }

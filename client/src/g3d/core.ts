@@ -113,9 +113,14 @@ const leafy = (m: THREE.Material) => ((m.userData.leafy = true), m);
 export function oneLeaf<T extends THREE.Object3D>(root: T): T {
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh) || Array.isArray(o.material) || !o.material.userData.leafy || o.material.vertexColors) return;
-    const g = (o.geometry = o.geometry.clone()), { r, g: gr, b } = (o.material as THREE.MeshLambertMaterial).color, n = g.attributes.position.count, c = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) c.set([r, gr, b], i * 3);
-    g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+    const { r, g: gr, b } = (o.material as THREE.MeshLambertMaterial).color, tint = (g: THREE.BufferGeometry) => {
+      const n = g.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c.set([r, gr, b], i * 3);
+      return g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+    };
+    const lo = o.geometry.userData.lo as (() => THREE.BufferGeometry) | undefined;
+    o.geometry = tint(o.geometry.clone());
+    o.geometry.userData = lo ? { lo: () => tint(lo()) } : {}; // bản ít khối cũng phải mang màu
     o.material = LEAF;
   });
   return root;

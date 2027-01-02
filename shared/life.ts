@@ -8,7 +8,7 @@ import { useOf, type Seat } from "./interact";
 import { homeDecor, isOwnBed, plateOn, spotOn, withFurniture, yawOf } from "./interior";
 import { chance, keeperOf, lateOf, near, standBlock, strides, walkable, type Shift } from "./routine";
 import { MENU } from "./food";
-import { TILE, canStand, isHall, solidRect, type Area, type Dir, type MapObject, type Npc, type Point, type Rect } from "./world";
+import { TILE, canStand, isHall, isWing, solidRect, type Area, type Dir, type MapObject, type Npc, type Point, type Rect } from "./world";
 
 /** nghi: đứng chơi; gap: đứng nói chuyện với ai; xem: xem hàng; chay: trẻ con chạy; lam: làm nghề bằng hai tay; keo: kéo nước, kéo vó. */
 export type Deed = "nghi" | "quet" | "tuoi" | "liem" | "cuoc" | "rai" | "keo" | "lam" | "lau" | "quat" | "xem" | "chay" | "ngoi" | "nam" | "ngu" | "gap";
@@ -75,7 +75,7 @@ export function rolesOf(area: Area): Role[] {
     if (n.sit) return "an";
     if (busy.has(i)) return "truc";
     const plot = plotOf(area, i);
-    if (plot) return plot.doors.some((d) => d.to.startsWith("trong_nha")) ? "chu" : "tho";
+    if (plot) return plot.doors.some((d) => d.to.startsWith("trong_nha")) && !plot.objects.some((o) => o.sprite.startsWith("xay_")) ? "chu" : "tho";
     if (area.objects.some((o) => o.sprite in CRAFT && far(o, n) < 4 * TILE)) return "nghe";
     return area.ground.paddies.some((r) => near(r, n) < 3 * TILE) ? "dong" : "khach";
   });
@@ -111,7 +111,7 @@ function build(area: Area, i: number): Stint[] {
     && area.doors.every((d) => far(d, p) > (d.action ? 40 : 84)) && (area.exits ?? []).every((e) => near(e.rect, p) > 60)
     && area.objects.every((o) => !o.sprite.startsWith("gate_") || far(o, p) > 100);
   const add = (key: string, deed: Deed, s: { at: Point; yaw: number }, w: number, secs: [number, number], from?: number, to?: number) => {
-    if (free(s.at)) out.push({ key, deed, ...s, w, secs, from, to });
+    if (free(s.at) && !area.ground.loam?.some((r) => near(r, s.at) < 1)) out.push({ key, deed, ...s, w, secs, from, to }); // ruộng của người chơi thì đừng giẫm vào
   };
   const around = (d = RANGE) => area.objects.map((o, k) => ({ o, k })).filter(({ o }) => far(o, n) < d);
   const sits = (w: number, plates: boolean) => {
@@ -179,7 +179,7 @@ function build(area: Area, i: number): Stint[] {
   if (role === "tho" && plot) {
     plot.objects.forEach((o, k) => {
       if (/^dong_(gach|cat)$/.test(o.sprite)) add(`tho:${k}`, o.sprite === "dong_cat" ? "cuoc" : "lam", front(o), 3, [14, 26]);
-      if (o.sprite.startsWith("xay_")) for (const dx of [-90, 0, 90]) add(`tho:${k}:${dx}`, "lam", front(o, dx, 26), 2, [14, 26]);
+      if (o.sprite.startsWith("xay_")) for (const dx of isWing(o.sprite) ? [-24, 24] : [-90, 0, 90]) add(`tho:${k}:${dx}`, "lam", front(o, dx, 26), 2, [14, 26]);
     });
     return out;
   }

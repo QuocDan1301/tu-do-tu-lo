@@ -37,7 +37,7 @@ export const HEART = art('<path d="M24 41C10 31 5 24 5 16.500A9.500 9.500 0 0 1 
 export const RINGS = art('<circle cx="18" cy="29" r="11" fill="none" stroke="#7a5410" stroke-width="7"/><circle cx="18" cy="29" r="11" fill="none" stroke="#f2c84a" stroke-width="3.600"/><circle cx="31" cy="29" r="11" fill="none" stroke="#7a5410" stroke-width="7"/><circle cx="31" cy="29" r="11" fill="none" stroke="#f2c84a" stroke-width="3.600"/><path d="M12 12l4-5h6l4 5-7 7z" fill="#bfe8f4" stroke="#3f7f9a" stroke-width="2"/>');
 
 /** Ngoại hình của người chơi kia, lấy từ tài khoản đang cất. */
-function avatarOf(id: string): Avatar {
+export function avatarOf(id: string): Avatar {
   const a = peek(id, "langpho.dang.v1");
   return a ? cleanAvatar(a) : oldAvatar(peekText(id, "langpho.nguoi.v1"), peek(id, "langpho.mat.v1"));
 }

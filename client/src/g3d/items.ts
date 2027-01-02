@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { ball, box, cone, cyl, geometry, lathe, mat, mergeStatic, mesh, ring, rod } from "./core";
 import { blade, limb } from "./shapes";
+import { good, plant } from "./produce";
 import { FISH_LOOK } from "../art/fishlook";
 import type { CropId } from "../../../shared/crops";
 import type { ToolId } from "../../../shared/tools";
@@ -113,6 +114,7 @@ function eel(p: G, k: string) {
 
 function item(p: G, k: string) {
   if (k in FISH_LOOK) return fish(p, k);
+  if (good(p, k)) return;
   switch (k) {
     case "co":
       for (let i = 0; i < 14; i++) blade(p, V(Math.cos(i * 2.4) * 0.05, 0, Math.sin(i * 2.4) * 0.05), Math.PI / 2 - i * 2.4, { len: 0.3 + (i % 3) * 0.04, wid: 0.04, up: 1.5, droop: 0.5 + (i % 4) * 0.25, color: i % 2 ? LEAF : LEAF2 });
@@ -126,14 +128,14 @@ function item(p: G, k: string) {
       cyl(p, 0.1, 0.1, 0.34, "#8b6a48", 0.17, 0.1, 0, 9, 0, Math.PI / 2);
       cyl(p, 0.085, 0.085, 0.35, "#dcb27c", 0.175, 0.1, 0, 9, 0, Math.PI / 2);
       break;
-    case "lua":
-      for (let i = 0; i < 7; i++) {
-        const a = i * 0.9;
-        rod(p, V(0, 0, 0), V(Math.cos(a) * 0.09, 0.28, Math.sin(a) * 0.09), 0.012, "#c9b04a", 4);
-        ball(p, 0.025, 0.06, 0.025, "#e8c23e", Math.cos(a) * 0.11, 0.3, Math.sin(a) * 0.11, 0);
-      }
-      cyl(p, 0.045, 0.045, 0.04, "#a8573a", 0, 0.1, 0, 6);
+    case "lua": {
+      // gạo: bao mở miệng, gạo trắng vun đầy, cắm bông lúa
+      lathe(p, [[0, 0], [0.12, 0.004], [0.145, 0.08], [0.132, 0.16], [0.138, 0.19], [0.15, 0.2], [0.13, 0.205]], "#d8c08a", 0, 0, 0, 20);
+      ball(p, 0.128, 0.05, 0.128, "#fbf7ea", 0, 0.195, 0);
+      for (let i = 0; i < 26; i++) ball(p, 0.009, 0.0045, 0.0045, i % 3 ? "#ffffff" : "#ece3c8", Math.cos(i * 2.4) * 0.02 * Math.sqrt(i), 0.246 - i * 0.0011, Math.sin(i * 2.4) * 0.02 * Math.sqrt(i), 0).rotation.y = i;
+      for (const a of [0.3, 0.75]) limb(p, [V(-0.07, 0.2, 0.02), V(-0.07 + Math.cos(a) * 0.06, 0.31, 0.03), V(-0.02 + Math.cos(a) * 0.11, 0.33, 0.05), V(0.02 + Math.cos(a) * 0.14, 0.28, 0.07)], [0.004, 0.012, 0.014, 0.005], "#e8c23e", { seg: 6, step: 2 });
       break;
+    }
     case "rau_muong":
       for (let i = 0; i < 7; i++) {
         const a = i * 0.9;
@@ -201,6 +203,8 @@ export const itemModel = (k: string) => proto(`item_${k}`, (p) => item(p, k));
 function crop(p: G, id: CropId, look: string) {
   const dead = look === "dead", st = dead ? 2 : Number(look);
   const g1 = dead ? "#a58a5a" : LEAF, g2 = dead ? "#8f7448" : LEAF2, g3 = dead ? "#7a6440" : DARK;
+  const k = [0, 0, 0.5, 0.85, 1][st], ripe = st === 4;
+  if (plant(p, id, { st, k, dead, g1, g2, g3 })) return void (dead && p.children.forEach((c) => (c.rotation.z += 0.25)));
   if (st === 0) {
     for (let i = 0; i < 5; i++) ball(p, 0.035, 0.022, 0.035, "#e8d3a0", (i - 2) * 0.13, 0.03, (i % 2) * 0.12 - 0.06, 0);
     return;
@@ -212,7 +216,6 @@ function crop(p: G, id: CropId, look: string) {
     }
     return;
   }
-  const k = [0, 0, 0.5, 0.85, 1][st], ripe = st === 4;
   const tuft = (n: number, h: number, r: number, color: (i: number) => string, tip?: (x: number, y: number, z: number, i: number) => void) => {
     for (let i = 0; i < n; i++) {
       const a = i * 2.4, q = r * Math.sqrt((i + 0.5) / n), x = Math.cos(a) * q, z = Math.sin(a) * q;

@@ -11,12 +11,17 @@ import { cheer, joy, needs, saveNeeds } from "./needs";
 import { kit, renderHud, saveKit, toast } from "./work";
 import { EASE, type Label, type Stage } from "./g3d/stage";
 import { S, toV } from "./g3d/core";
+import { LAMPS, MUSIC, SCREENS, SPIN } from "./g3d/homeware2";
+import type { Lamp } from "./g3d/sky";
 import { tvPicture } from "./g3d/tivi";
-import { CROP, CROP_IDS } from "../../shared/crops";
+import { note } from "./karaoke";
+import { CROP, CROP_IDS, growText, whenText } from "../../shared/crops";
 import { DAY_MS, SEASON_NAME, dateAt, dateLabel, seasonEndsAt } from "../../shared/calendar";
 import { sourceOf } from "../../shared/placed";
 import { footprint, furnitureOf, isOwnBed, plateOn, spotOn, yawOf, type Placed } from "../../shared/interior";
 import { MENU } from "../../shared/food";
+import { INCENSE, TABLE_TOP } from "../../shared/homeware";
+import { SONGS, beatsOf } from "../../shared/song";
 import { REST_MS, USES, WALL_RANGE, cookGain, cookable, eatProblem, isBedtime, rangeOf, reach, useOf, type Use } from "../../shared/interact";
 import type { Coop } from "../../shared/livestock";
 import { risky } from "./sick";
@@ -43,8 +48,13 @@ function setWait(key: string, hours: number) {
 export interface Thing { id: string; key: string; use: Use; rect: Rect; x: number; y: number; top: number; range: number; obj?: THREE.Object3D; placed?: Placed }
 /** Điểm (u, v) trên món đồ, tính bằng ô từ giữa mép trước, nằm ở đâu trong khu (đồ trong nhà có thể đã xoay). */
 const spot = (t: Thing, u: number, v: number): Point => (t.placed ? spotOn(t.placed, u * S, v * S) : { x: t.x + u * S, y: t.y + v * S });
+/** Giường này nằm được mấy người, nằm cao chừng nào. */
+const bedOf = (t: Thing) => {
+  const u = t.use.do === "ngu" ? t.use : undefined;
+  return { lone: !!u?.lone, max: u?.lone ? 1 : BED_MAX, h: u?.h ?? 0.56 };
+};
 const facing = (t: Thing) => (t.placed ? yawOf(t.placed) : 0);
-interface Rest { kind: "ngoi" | "nam"; at: THREE.Vector3; yaw: number; t: number; gain: number; from: THREE.Vector3; plate?: THREE.Vector3; sway?: boolean; desk?: [number, number]; bed?: Thing; side?: -1 | 1 }
+interface Rest { kind: "ngoi" | "nam"; at: THREE.Vector3; yaw: number; t: number; gain: number; from: THREE.Vector3; plate?: THREE.Vector3; sway?: boolean; rock?: boolean; desk?: [number, number]; bed?: Thing; side?: -1 | 1 }
 interface Job { t: number; thing: Thing; use: Extract<Use, { do: "lam" }>; puff: number }
 const STROKE_S = 1.5; // vuốt ve con vật chừng này giây
 const JOB_S = 2.4; // làm thuê một lượt mất chừng này giây
@@ -83,6 +93,7 @@ export interface InteractHost {
   patPet(id: number): string | undefined;
   /** Mở bảng nhà đất của lô `lot`. */
   estate(lot: number): void;
+  fields(n: number): void;
   /** Mở thực đơn của quán. */
   menu(t: Thing): void;
   /** Bàn học: đang có bài để ôn không, và ngồi vào ôn. Giấy khen treo tường: mở giấy mới nhất, chưa có thì trả về false. */
@@ -91,6 +102,9 @@ export interface InteractHost {
   award(): boolean;
 }
 
+/** Ghế nặng, có lưng tựa to: ngồi vào thì nhìn theo hướng ghế chứ không xoay về phía bàn. */
+const HEAVY = new Set(["sofa_don", "sofa_nho", "sofa_dai", "truong_ky", "ghe_luoi", "ghe_may", "ghe_bap_benh", "ghe_xoay", "bon_cau"]);
+const ROCKERS = new Set(["ghe_bap_benh"]);
 const SEAT_H = 0.22; // người ngồi ở mặt đất thì mông cao chừng này
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -160,7 +174,7 @@ export class Interact {
   label(t: Thing): string {
     const u = t.use;
     switch (u.do) {
-      case "ngoi": case "nghich": case "doc": case "nam":
+      case "ngoi": case "nghich": case "doc": case "nam": case "dan":
         return u.label;
       case "quan":
         return `Gọi món · ${MENU[t.id].name}`;
@@ -180,13 +194,13 @@ export class Interact {
         const b = cookable(kit);
         return b ? `Nấu ${BAG_NAME[b].toLowerCase()} ăn: ${giveText(mealGive(cookGain(b)))}` : "Nấu ăn";
       }
-      case "nha_dat": return u.label;
+      case "nha_dat": case "ruong": return u.label;
       case "chuong": return this.h.coopLabel(u.coop);
       case "vuot": return this.h.petLabel(u.pet);
       case "huong": return "Thắp hương";
       case "bong": return "Đá bóng";
-      case "thay_do": return t.id === "tiem_toc" ? "Cắt tóc, đổi kiểu tóc" : "Mở tủ, thay quần áo";
-      case "kho": return "Mở tủ xem kho đồ";
+      case "thay_do": return t.id === "tiem_toc" ? "Cắt tóc, đổi kiểu tóc" : t.id === "moc_ao" ? "Lấy áo xuống thay" : "Mở tủ, thay quần áo";
+      case "kho": return `Mở ${t.id === "ket_sat" ? "két" : "tủ"} xem kho đồ`;
       case "sach": return this.h.canReview() ? "Ngồi ôn bài" : "Đọc sách";
       case "khen": return "Xem giấy khen";
       case "gio": return "Xem giờ";
@@ -194,6 +208,7 @@ export class Interact {
       case "chum_gao": return "Mở chum gạo";
     }
   }
+  private playing = 0; // đàn tới giờ này mới xong câu
   private canFill = () => kit.forging?.tool !== "binh_tuoi" && kit.water < CAN_SIZE[kit.tiers.binh_tuoi];
 
   use(t: Thing) {
@@ -209,8 +224,9 @@ export class Interact {
         const from = spot(t, u.x, u.z), at = this.things.filter((q) => q.id === t.id).map((q) => spot(q, u.x, u.z)).sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))
           .find((q) => Math.hypot(q.x - from.x, q.y - from.y) < 5 * S && !this.h.area().npcs.some((n) => Math.hypot(n.x - q.x, n.y - q.y) < 30));
         if (!at) return toast("Chỗ này có người đang nằm rồi");
-        this.start("nam", this.up(at.x, at.y, u.h), 0);
-        this.rest!.sway = t.id !== "giuong_benh"; // võng, ghế phơi nắng thì đu đưa
+        this.start("nam", this.up(at.x, at.y, u.h), facing(t) + (u.yaw ?? 0) * (t.placed?.f ? -1 : 1));
+        this.rest!.sway = t.id !== "giuong_benh" && t.id !== "bon_tam"; // võng, ghế phơi nắng thì đu đưa
+        if (t.id === "bon_tam") cheer("bon_tam", 4), this.puffs(this.up(at.x, at.y, 0.7), "#ffffff", 8, 0.07);
         return;
       }
       case "quan":
@@ -239,7 +255,7 @@ export class Interact {
           const dry = needs.nuoc < FULL - 3, fill = this.canFill();
           if (dry) {
             take(kit, needs, WATER_GIVE);
-            const bad = risky("tieu_hoa", 0.04); // nước chưa đun sôi
+            const bad = t.id !== "may_loc_nuoc" && risky("tieu_hoa", 0.04); // nước chưa đun sôi
             if (bad) this.h.stage.after(2500, () => toast(bad, 7000));
           }
           if (fill) kit.water = CAN_SIZE[kit.tiers.binh_tuoi];
@@ -253,7 +269,7 @@ export class Interact {
         if (no) return toast(no);
         kit.bag[b]--;
         const pot = spot(t, 0, -0.2);
-        this.puffs(this.up(pot.x, pot.y, 0.75), "#f4f1ea", 9, 0.09);
+        this.puffs(this.up(pot.x, pot.y, u.h ?? 0.75), "#f4f1ea", 9, 0.09);
         return this.fed(give, `Bữa cơm ${BAG_NAME[b].toLowerCase()} nóng sốt, ăn no lại có sức làm.`);
       }
       case "nghich":
@@ -265,7 +281,7 @@ export class Interact {
       case "doc":
         return toast(u.say, 5000);
       case "bat":
-        if (t.id === "ke_tivi") cheer("tivi", 4);
+        if (SCREENS[t.id]) cheer("tivi", 4);
         return this.toggle(t);
       case "bong":
         cheer("bong", 2);
@@ -273,8 +289,25 @@ export class Interact {
       case "huong": {
         cheer("huong", 5);
         const bowl = spot(t, 0, -0.2);
-        this.puffs(this.up(bowl.x, bowl.y, t.id === "ban_tho" ? 1.52 : t.id === "mieu" ? 0.5 : 1.15), "#e9e4dc", 10, 0.05);
+        this.puffs(this.up(bowl.x, bowl.y, INCENSE[t.id] ?? 1.15), "#e9e4dc", 10, 0.05);
         return toast(t.id === "chua_lang" ? "Bạn thắp nén hương ở chùa, cầu cho cả làng mạnh khoẻ, bình an." : "Bạn thắp nén hương, khấn cho nhà yên ấm, ruộng vườn tươi tốt.", 4500);
+      }
+      case "dan": {
+        // chơi một câu hát quen
+        if (gameNow() < this.playing) return;
+        const s = SONGS[Math.floor(Math.random() * SONGS.length)], l = s.lines[Math.floor(Math.random() * s.lines.length)];
+        let at = 0;
+        l.notes.forEach((n, i) => {
+          this.h.stage.after(at, () => {
+            note(n, 0.7, u.tone === "sawtooth" ? 0.05 : 0.11, u.tone);
+            note(n - 12, 0.5, 0.035, "sine");
+            this.pop(over.clone().add(V((i % 3) * 0.25 - 0.25, (i % 2) * 0.1, 0)), i % 2 ? "♪" : "♫");
+          });
+          at += (l.beats[i] * 60000) / s.bpm;
+        });
+        this.playing = gameNow() + at;
+        cheer(t.key, 3);
+        return;
       }
       case "chuong": {
         const got = this.h.useCoop(u.coop);
@@ -288,6 +321,8 @@ export class Interact {
       }
       case "nha_dat":
         return this.h.estate(u.lot);
+      case "ruong":
+        return this.h.fields(u.n);
       case "thay_do":
         return this.h.dressUp(t.id === "tiem_toc");
       case "kho":
@@ -306,7 +341,7 @@ export class Interact {
         return toast(`Hôm nay là ngày ${d.day} mùa ${SEASON_NAME[d.season]}, năm ${d.year}. Còn ${left} ngày nữa là sang mùa mới.`, 5000);
       }
       case "chum_gao":
-        return toast(kit.bag.lua ? `Đang có ${kit.bag.lua} bó lúa để dành.` : "Chum còn trống. Gieo lúa, gặt về là có gạo ăn.", 4500);
+        return toast(kit.bag.lua ? `Đang có ${kit.bag.lua} kg gạo để dành.` : "Chum còn trống. Gieo lúa, gặt về là có gạo ăn.", 4500);
     }
   }
 
@@ -320,21 +355,23 @@ export class Interact {
     const p = this.h.pos();
     const seats = list
       .flatMap((t) => (t.use.do === "ngoi" ? t.use.seats.map((s) => ({ s, t, m: t.placed?.f ? -1 : 1 })) : []))
-      .map(({ s, t, m }) => ({ ...spot(t, s.x, s.z), h: s.h, desk: s.desk, plate: s.plate && this.up(t.x + s.plate[0] * S, t.y + s.plate[1] * S, s.plate[2]), yaw: facing(t) + (s.yaw ?? 0) * m }))
+      .map(({ s, t, m }) => ({ ...spot(t, s.x, s.z), id: t.id, h: s.h, desk: s.desk, plate: s.plate && this.up(t.x + s.plate[0] * S, t.y + s.plate[1] * S, s.plate[2]), yaw: facing(t) + (s.yaw ?? 0) * m }))
       .filter((s) => !this.h.area().npcs.some((n) => Math.hypot(n.x - s.x, n.y - s.y) < 24))
       .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
     if (!seats.length) return toast("Chỗ này có người ngồi rồi");
     this.start("ngoi", this.up(seats[0].x, seats[0].y, seats[0].h - SEAT_H * this.h.tall()), seats[0].yaw);
     this.rest!.desk = seats[0].desk;
     this.rest!.plate = seats[0].plate ?? this.byTable(seats[0]);
+    this.rest!.rock = ROCKERS.has(seats[0].id);
   }
   /** Ghế rời kê cạnh bàn: quay mặt vào bàn, món ăn bày ở mép bàn phía mình. */
-  private byTable(s: { x: number; y: number }) {
+  private byTable(s: { x: number; y: number; id: string; yaw: number }) {
     const c = (t: Thing) => ({ x: t.rect.x + t.rect.w / 2, y: t.rect.y + t.rect.h / 2 }), d = (t: Thing) => Math.hypot(c(t).x - s.x, c(t).y - s.y);
-    const t = this.things.filter((q) => q.id === "ban_tra" && d(q) < 1.9 * S).sort((a, b) => d(a) - d(b))[0];
+    const t = this.things.filter((q) => TABLE_TOP[q.id] && q.placed && d(q) < 1.9 * S).sort((a, b) => d(a) - d(b))[0];
     if (!t) return undefined;
-    const m = c(t), at = plateOn(t.placed!, s);
-    this.rest!.yaw = Math.atan2(m.x - s.x, m.y - s.y);
+    const m = c(t), at = plateOn(t.placed!, s), turn = Math.atan2(m.x - s.x, m.y - s.y);
+    if (!HEAVY.has(s.id)) this.rest!.yaw = turn;
+    else if (Math.cos(turn - s.yaw) < 0.5) return undefined; // sofa nhìn hướng khác thì bàn ở sau lưng không tính
     return this.up(at.x, at.y, at.h);
   }
   /** Nằm vào chiếc giường bệnh còn trống gần nhất (vừa truyền nước xong). */
@@ -351,11 +388,12 @@ export class Interact {
   }
   /** Nằm chung giường thì ai cũng có chỗ: người chơi nằm mép ngoài, người kia xích ra. */
   private share(r: Rest) {
+    if (bedOf(r.bed!).lone) return;
     const on = this.onBed(r.bed!), row = bedRow(on.map((n) => n.u), r.side);
     if (!row) return;
     const at = spot(r.bed!, row.me, -0.2);
     r.side = row.side;
-    r.at.copy(this.up(at.x, at.y, 0.56));
+    r.at.copy(this.up(at.x, at.y, bedOf(r.bed!).h));
     this.h.shove(new Map(on.map((n, k) => {
       const a = spot(r.bed!, n.u, 0), b = spot(r.bed!, row.them[k], 0);
       return [n.i, { x: n.x + b.x - a.x, y: n.y + b.y - a.y }];
@@ -363,11 +401,11 @@ export class Interact {
   }
   private lie(want: Thing) {
     // giường đã đủ người thì sang giường còn chỗ gần nhất trong nhà
-    const t = this.things.filter((q) => q.use.do === "ngu" && this.onBed(q).length < BED_MAX).sort((a, b) => Number(b === want) - Number(a === want) || Math.hypot(a.x - want.x, a.y - want.y) - Math.hypot(b.x - want.x, b.y - want.y))[0];
-    if (!t) return toast("Giường nào cũng đủ ba người nằm rồi");
-    if (t !== want) toast("Giường kia đủ ba người rồi, bạn nằm giường bên này");
-    const at = spot(t, -0.36, -0.2);
-    this.start("nam", this.up(at.x, at.y, 0.56), facing(t));
+    const t = this.things.filter((q) => q.use.do === "ngu" && this.onBed(q).length < bedOf(q).max).sort((a, b) => Number(b === want) - Number(a === want) || Math.hypot(a.x - want.x, a.y - want.y) - Math.hypot(b.x - want.x, b.y - want.y))[0];
+    if (!t) return toast("Giường nào cũng đủ người nằm rồi");
+    if (t !== want) toast("Giường kia đủ người rồi, bạn nằm giường bên này");
+    const b = bedOf(t), at = spot(t, b.lone ? 0 : -0.36, -0.2);
+    this.start("nam", this.up(at.x, at.y, b.h), facing(t));
     this.rest!.bed = t;
     this.share(this.rest!);
     const now = gameNow();
@@ -386,14 +424,23 @@ export class Interact {
       }),
     );
   }
-  /** Người ngất được đặt lên giường: giường của mình, không thì giường nào còn chỗ. Trả về false nếu trong phòng không có giường. */
-  layDown(): boolean {
+  /** Giường trống ngay cạnh `p` để đặt người say nằm xuống; `within`: đúng chiếc có chỗ nằm cách `p` chừng này px. */
+  freeBed(p: Point, within?: number): (Point & { at: THREE.Vector3; yaw: number }) | undefined {
+    this.build();
+    const people = [...this.h.area().npcs, ...this.h.abed()];
+    return this.things.filter((t) => (t.use.do === "ngu" && !this.onBed(t).length) || (t.id === "giuong_benh" && !people.some((n) => Math.hypot(n.x - t.x, n.y - t.y + 13) < 30))).map((t) => {
+      const b = bedOf(t), q = spot(t, b.lone || t.id === "giuong_benh" ? 0 : 0.36, -0.2), c = spot(t, 0, -0.75), to = within ? q : c;
+      return { ...q, at: this.up(q.x, q.y, b.h), yaw: facing(t), d: Math.hypot(to.x - p.x, to.y - p.y) };
+    }).filter((q) => q.d < (within ?? 1.55 * S)).sort((a, b) => a.d - b.d)[0];
+  }
+  /** Người ngất được đặt lên giường: giường của mình, không thì giường nào còn chỗ. Trả về false nếu trong phòng không có giường. `by`: nằm đúng giường ở chỗ này. */
+  layDown(by?: Point): boolean {
     this.build();
     const own = (t: Thing) => Number(!!t.placed && isOwnBed(this.h.area().id, t.placed));
-    const t = this.things.filter((q) => q.use.do === "ngu" && this.onBed(q).length < BED_MAX).sort((a, b) => own(b) - own(a))[0];
-    if (!t) return false;
-    const at = spot(t, -0.36, -0.2);
-    this.start("nam", this.up(at.x, at.y, 0.56), facing(t));
+    const t = this.things.filter((q) => q.use.do === "ngu" && this.onBed(q).length < bedOf(q).max).sort((a, b) => (by ? Math.hypot(a.x - by.x, a.y - by.y) - Math.hypot(b.x - by.x, b.y - by.y) : own(b) - own(a)))[0];
+    if (!t || (by && Math.hypot(t.x - by.x, t.y - by.y) > 1.6 * S)) return false;
+    const b = bedOf(t), at = spot(t, b.lone ? 0 : -0.36, -0.2);
+    this.start("nam", this.up(at.x, at.y, b.h), facing(t));
     Object.assign(this.rest!, { bed: t, t: 1 });
     this.share(this.rest!);
     this.asleep = true;
@@ -459,22 +506,63 @@ export class Interact {
     this.h.stage.tween(900, (k) => (o.rotation.z = z + Math.sin(k * 26) * a * (1 - k)), { done: () => ((o.rotation.z = z), (o.userData.sway = false)) });
   }
 
-  // ---------------------------------------------------------------- tivi, quạt
+  // ---------------------------------------------------------------- tivi, quạt, đèn, đài
   private toggle(t: Thing) {
     const o = t.obj;
     if (!o) return;
     const was = this.on.get(o);
     if (was) return was.kill(), void this.on.delete(o);
-    if (t.id === "ke_tivi") {
-      const tv = tvPicture();
-      tv.mesh.scale.x = t.placed?.f ? -1 : 1; // kệ lật ngang thì chữ trên màn hình vẫn đọc xuôi
+    const runs: ((dt: number) => void)[] = [], kills: (() => void)[] = [], m = t.placed?.f ? -1 : 1;
+    const screen = SCREENS[t.id], lamp = LAMPS[t.id], spin = SPIN[t.id], fan = o.getObjectByName("canh");
+    if (screen) {
+      const tv = tvPicture(screen);
+      tv.mesh.scale.x = m; // kệ lật ngang thì chữ trên màn hình vẫn đọc xuôi
       o.add(tv.mesh);
-      this.on.set(o, { id: t.id, run: tv.run, kill: () => (tv.mesh.removeFromParent(), tv.dispose()) });
-    } else {
-      const fan = o.getObjectByName("canh");
-      let v = 0;
-      if (fan) this.on.set(o, { id: t.id, run: (dt) => ((v = Math.min(17, v + dt * 14)), (fan.rotation.z -= v * dt)), kill() {} });
+      runs.push(tv.run);
+      kills.push(() => (tv.mesh.removeFromParent(), tv.dispose()));
     }
+    if (spin && fan && t.id !== "be_ca") {
+      let v = 0;
+      runs.push((dt) => ((v = Math.min(spin.speed, v + dt * 14)), (fan.rotation[spin.axis] -= v * dt)));
+    }
+    if (lamp) {
+      const bulb = lampOn(lamp);
+      o.add(bulb.group);
+      runs.push(bulb.run);
+      kills.push(bulb.kill);
+      if (lamp.shine) {
+        const sky = this.h.stage.sky, [x, y, z] = lamp.bulbs[0];
+        o.updateWorldMatrix(true, false);
+        const l: Lamp = { at: o.localToWorld(V(x, y + 0.1, z + 0.4)), color: lamp.color, ground: 0 };
+        sky.indoor.add(l);
+        kills.push(() => sky.indoor.delete(l));
+      }
+    }
+    if (MUSIC.has(t.id)) runs.push(this.music(t));
+    if (t.id === "may_lanh") {
+      const p = spot(t, 0, 0.3);
+      this.puffs(this.up(p.x, p.y, Math.max(0.6, t.top - 0.9)), "#dff4fb", 7, 0.07);
+      this.pop(this.up(p.x, p.y, t.top), "Mát quá!");
+    }
+    this.on.set(o, { id: t.id, run: (dt) => runs.forEach((f) => f(dt)), kill: () => kills.forEach((f) => f()) });
+  }
+  /** Đài, dàn loa: phát khe khẽ hết bài này sang bài khác, nốt nhạc bay lên. */
+  private music(t: Thing) {
+    const first = Math.floor(Math.random() * SONGS.length);
+    let n = 0, at = 0, beats = beatsOf(SONGS[first]), i = 0;
+    return (dt: number) => {
+      at += dt;
+      if (i >= beats.length) {
+        if (at < beats[i - 1].at + 3) return;
+        (beats = beatsOf(SONGS[(first + ++n) % SONGS.length])), (i = 0), (at = beats[0].at - 0.3);
+      }
+      if (at < beats[i].at) return;
+      const b = beats[i++];
+      if (at - b.at > 0.4) return; // vừa bị dừng hình: bỏ nốt cũ
+      note(b.pitch, b.len * 0.9, 0.035);
+      if (i % 2) note(b.pitch - 12, b.len, 0.018, "sine");
+      if (i % 4 === 1) this.pop(this.up(t.x + ((i * 13) % 40) - 20, t.y, Math.min(t.top, 1.5) + 0.1), i % 8 === 1 ? "♪" : "♫");
+    };
   }
 
   // ---------------------------------------------------------------- bóng
@@ -577,6 +665,10 @@ export class Interact {
     this.moveBall(dt);
     this.work(dt);
     for (const l of this.on.values()) l.run(dt);
+    for (const t of this.things) if (t.id === "be_ca") {
+      const fish = t.obj?.getObjectByName("canh"); // cá bơi suốt, không cần bật gì
+      if (fish) fish.rotation.y -= SPIN.be_ca.speed * dt;
+    }
     const r = this.rest;
     if (r) {
       r.t += dt;
@@ -609,7 +701,12 @@ export class Interact {
     const k = EASE.out(Math.min(1, r.t / 0.3));
     root.position.lerpVectors(r.from, r.at, k);
     root.rotation.set(r.kind === "nam" ? (r.sway ? 0.24 - Math.PI / 2 : -Math.PI / 2) * k : 0, r.yaw, 0, "YXZ");
-    if (r.sway) root.position.x += Math.sin(r.t * 1.5) * 0.045 * k; // võng đưa nhẹ
+    if (r.sway) {
+      const d = Math.sin(r.t * 1.5) * 0.045 * k; // võng đưa nhẹ
+      root.position.x += Math.cos(r.yaw) * d;
+      root.position.z -= Math.sin(r.yaw) * d;
+    }
+    if (r.rock) root.rotation.x = Math.sin(r.t * 1.8) * 0.05 * k;
     return true;
   }
   leave() {
@@ -620,9 +717,57 @@ export class Interact {
   }
 }
 
+/** Bóng đèn sáng và quầng sáng quanh nó. */
+function lampOn(l: (typeof LAMPS)[string]) {
+  const group = new THREE.Group(), geo = new THREE.SphereGeometry(1, 14, 10), mats: THREE.Material[] = [], glow = glowMap();
+  let shade: THREE.BufferGeometry | undefined;
+  const list = l.bulbs.map(([x, y, z, r, c]) => {
+    const color = new THREE.Color(c ?? l.color), ball = new THREE.MeshBasicMaterial({ color: color.clone().lerp(new THREE.Color("#ffffff"), 0.45) });
+    const halo = new THREE.SpriteMaterial({ map: glow, color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+    const b = new THREE.Mesh(geo, ball), s = new THREE.Sprite(halo);
+    b.position.set(x, y, z);
+    b.scale.setScalar(r);
+    s.position.copy(b.position);
+    s.scale.setScalar(l.halo);
+    group.add(b, s);
+    mats.push(ball, halo);
+    return { ball, halo, color: ball.color.clone() };
+  });
+  if (l.shade) {
+    const line = new THREE.SplineCurve(l.shade.line.map(([r, y]) => new THREE.Vector2(r * 1.025, y))).getPoints(10);
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(l.color).multiplyScalar(0.62), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const s = new THREE.Mesh(new THREE.LatheGeometry(line, 20), m);
+    s.position.set(...l.shade.at);
+    group.add(s);
+    mats.push(m);
+    shade = s.geometry;
+  }
+  let t = 0;
+  return {
+    group,
+    run(dt: number) {
+      t += dt;
+      if (l.blink) list.forEach((q, i) => {
+        const on = Math.sin(t * 4 + (i % 3) * 2.09) > -0.2 ? 1 : 0.25;
+        q.ball.color.copy(q.color).multiplyScalar(on);
+        q.halo.opacity = 0.7 * (on < 1 ? 0.1 : 1);
+      });
+    },
+    kill: () => (group.removeFromParent(), geo.dispose(), shade?.dispose(), mats.forEach((m) => m.dispose())),
+  };
+}
+let glowTex: THREE.Texture | undefined;
+function glowMap() {
+  if (glowTex) return glowTex;
+  const c = document.createElement("canvas"), g = ((c.width = c.height = 64), c.getContext("2d")!), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [k, a] of [[0, 0.9], [0.25, 0.42], [0.55, 0.12], [1, 0]]) r.addColorStop(k, `rgba(255,255,255,${a})`);
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+  return (glowTex = new THREE.CanvasTexture(c));
+}
+
 /** Mở sách ra là một mẹo trồng trọt lấy đúng từ bảng cây trồng. */
 function bookPage(): string {
-  const s = CROP[CROP_IDS[Math.floor(Math.random() * CROP_IDS.length)]];
-  const again = s.regrow ? ` Hái xong cây còn ra tiếp, cứ ${s.regrow} ngày một lứa.` : "";
-  return `Sách dạy trồng ${s.name.toLowerCase()}: gieo vào mùa ${s.seasons.map((x) => SEASON_NAME[x]).join(", ")}, tưới đủ nước thì ${s.days} ngày là chín, mỗi lần được ${s.yield} ${s.unit}.${again}`;
+  const c = CROP_IDS[Math.floor(Math.random() * CROP_IDS.length)], s = CROP[c];
+  return `Sách dạy trồng ${s.name.toLowerCase()}: ${whenText(c).toLowerCase()}; ${growText(c)}. Mỗi lần được ${s.yield} ${s.unit}${s.good ? ` ${s.good.toLowerCase()}` : ""}.`;
 }

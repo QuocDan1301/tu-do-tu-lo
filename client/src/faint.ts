@@ -1,9 +1,11 @@
 /*
  * Uống quá tửu lượng thì ngất: ngã xuống, người quen gần đó chạy lại cõng về nhà đặt lên giường, hết giờ thì tỉnh.
- * Bao nhiêu thì ngất, ngất bao lâu nằm ở shared/tipsy.ts. Hiện người cõng là người trong làng; sau này có nhiều người chơi thì bạn bè cõng
- * cũng dùng đúng tư thế (`onBack`, `Person.bear`) và quãng đường này.
+ * Bao nhiêu thì ngất, ngất bao lâu nằm ở shared/tipsy.ts. Ngất thì ghi chỗ nằm vào sổ (bear.ts) để bạn bè tới cõng đi đâu cũng được.
+ * Đang trên lưng mà chưa tỉnh thì không xuống được; tỉnh rồi bấm F mới xuống.
  */
 import * as THREE from "three";
+import { accounts, canSwitch, leave as switchUser } from "./account";
+import { awoke, backOf, fell, hoist, lying, onBack } from "./bear";
 import type { Chat } from "./chat";
 import { hasBed } from "./decor";
 import { myEstate } from "./estate";
@@ -11,47 +13,43 @@ import type { Folk, Loan } from "./folk";
 import type { Interact } from "./interact";
 import { outFor, sobered } from "./needs";
 import { risky } from "./sick";
+import { touching } from "./touch";
 import { toast } from "./work";
 import { S, toV } from "./g3d/core";
-import { Person, type RidePose } from "./g3d/person";
-import { angDiff, clamp, turnTo, type Label, type Stage } from "./g3d/stage";
+import { Person } from "./g3d/person";
+import { clamp, turnTo, type Label, type Stage } from "./g3d/stage";
+import { restingPlace, standingPlace, HALF, type Fallen } from "../../shared/bear";
 import { Track, driveOut } from "../../shared/cab";
 import { START_HOME, insideId } from "../../shared/interior";
 import { lookOf, type Look } from "../../shared/looks";
 import { route } from "../../shared/routine";
 import { speak, whoIs } from "../../shared/talk";
 import { getArea } from "../../shared/village";
-import { canStand, move, type Area, type Dir, type Point } from "../../shared/world";
+import { canStand, type Area, type Dir, type Point } from "../../shared/world";
 
 const RUSH = 2.5, WALK = 1.45; // người quen chạy lại, rồi cõng đi (ô mỗi giây)
 const FALL = 1.15, LIFT = 1.9, RISE = 1; // ngã xuống, lên lưng, gượng dậy mất chừng này giây
 const FAR = 22 * S; // xa hơn chừng này (theo đường đi) thì không ai hay
 const OUTSIDE = 7; // cõng đi chừng này giây thì sang cảnh ở nhà
-const LOW = 0.1; // nằm ngửa dưới đất thì lưng cao chừng này
 const ease = (k: number) => ((k = clamp(k, 0, 1)), k * k * (3 - 2 * k));
 const away = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const any = (l: string[]) => l[Math.floor(Math.random() * l.length)];
 const COME = ["Ơ kìa, {em} sao thế? Để {toi} cõng về!", "Say quá rồi! Lên lưng {toi} cõng về nào.", "Đã bảo uống vừa thôi mà… Để {toi} đưa {em} về."];
+const DOWN = ["Tỉnh rồi à? Đi đứng cẩn thận nhé!", "Ừ, xuống đi. Lần sau uống ít thôi!", "Khoẻ rồi thì tốt. Về uống cốc trà gừng nhé!"];
 const HOME = ["Về tới nhà rồi. Nằm nghỉ cho khoẻ nhé!", "Ngủ một giấc là tỉnh thôi. {Toi} về đây!", "Lần sau uống ít thôi nhé. {Toi} về nha!"];
 
 /** Người đang cõng về tới nhà, giữ lại khi chuyển khu. */
 let bearer: { look: Look; name: string; say: string } | undefined;
 /** Giường để đưa người ngất về: nhà mình có giường thì về nhà mình, chưa có thì về nhà bố mẹ. */
 export function bedHome(): { area: string; spawn?: Point; dir?: Dir } {
-  const e = myEstate(), id = e && [insideId(e.lot), insideId(e.lot, true)].find(hasBed);
+  const e = myEstate(), id = e?.done && [insideId(e.lot), insideId(e.lot, true)].find(hasBed);
   return id ? { area: id, spawn: getArea(id).spawn, dir: "down" } : START_HOME;
-}
-
-/** Ngồi trên lưng người cõng cỡ `k` (người trên lưng cỡ `me`): hông ngang thắt lưng, chân kẹp hai bên, tay vòng qua vai. */
-function onBack(k: number, me: number): RidePose {
-  const r = k / me;
-  return { hip: [0.66 * r, -0.25 * r], foot: [0.38 * r, 0.16 * r], crank: 0, wide: 0.2 * r, bar: [0.07 * r, 0.78 * r, 0.16 * r], lean: 0.22, turn: 0 };
 }
 
 type Phase = "" | "nga" | "nam" | "toi" | "len" | "cong" | "giuong" | "day";
 interface Host {
   stage: Stage; root: THREE.Object3D; person: Person; folk: Folk; chat: Chat; things: Interact; base: Area;
-  area: () => Area; pos: () => Point; setPos: (p: Point, yaw?: number) => void; high: () => number;
+  area: () => Area; balcony?: number; stand: (p: Point) => boolean; reach: (a: Point, b: Point) => Point; pos: () => Point; setPos: (p: Point, yaw?: number) => void; high: () => number;
   /** Dừng mọi việc đang làm, xuống xe, đóng các bảng. */
   stop: (stay: boolean) => void; // stay: cứ để ngồi yên tại bàn
   go: (to: { area: string; spawn?: Point; dir?: Dir }) => void;
@@ -69,11 +67,17 @@ export class Faint {
   private track = new Track([{ x: 0, y: 0 }, { x: 1, y: 0 }]);
   private s = 0;
   private sent = false;
+  private kept = false; // bạn bè đã đặt nằm đây: cứ nằm yên, không ai đưa đi nữa
+  private up = false; // tỉnh rồi nhưng còn trên lưng người ta, bấm F mới xuống
   private helper?: { p: Person; at: Point; t: number; path?: Track; s: number; say?: Label }; // người vừa cõng tới nhà
   constructor(private h: Host) {}
 
   get on() {
     return this.phase !== "";
+  }
+  /** Tỉnh rồi mà còn trên lưng: xuống được. */
+  get awake() {
+    return this.up && !this.sent;
   }
   /** Đang nằm thì camera nhìn thấp xuống chừng này. */
   get low() {
@@ -85,7 +89,30 @@ export class Faint {
     this.t = 0;
   }
 
-  /** Vừa vào khu mà đang ngất: được đưa về tới nhà, hoặc mở lại trò chơi lúc còn ngất. */
+  /** Ghi vào sổ chỗ đang nằm. */
+  private note(yaw: number, bed = false, at = this.h.pos()) {
+    fell({ area: this.h.base.id, x: at.x, y: at.y, yaw, ...(bed ? { bed } : {}), ...(this.h.balcony === undefined ? {} : { balcony: this.h.balcony }) });
+  }
+  /** Mở lại trò chơi: nằm đúng chỗ trong sổ `f`, hoặc đã tỉnh thì đứng dậy ở đó. */
+  back(f: Fallen) {
+    const { h } = this, left = outFor(), where = f.by ? `${f.by} đã cõng bạn tới đây.` : "";
+    this.name = "";
+    if (left <= 0) {
+      h.setPos(standingPlace(h.stand, f));
+      awoke();
+      const news = sobered();
+      return toast([news, where].filter(Boolean).join(" ") || "Bạn vừa tỉnh dậy.", 8000);
+    }
+    this.kept = !!f.by;
+    if (f.by) toast(`Bạn vẫn đang say ngất. ${where}`, 6000);
+    if (f.bed && h.things.layDown(f)) return this.set("giuong");
+    const at = f.bed || !h.stand(f) ? restingPlace(h.stand, h.reach, standingPlace(h.stand, f), f.yaw) : f;
+    h.setPos({ x: at.x, y: at.y });
+    Object.assign(this.lie, lying(at, h.person.root.scale.x, h.high()));
+    this.look = 1.4;
+    this.set("nam");
+  }
+  /** Vừa vào khu mà đang ngất: được đưa về tới nhà. */
   arrive() {
     const b = bearer, { h } = this, p = h.pos();
     bearer = undefined;
@@ -99,8 +126,13 @@ export class Faint {
       this.helper.say = h.stage.label("chat", b.say, toV(p.x, p.y, q.height + 0.12));
     }
     if (outFor() <= 0) return;
-    if (h.things.layDown()) this.set("giuong");
+    if (h.things.layDown()) this.set("giuong"), this.noteBed();
     else this.lay(), this.set("nam");
+  }
+
+  private noteBed() {
+    const r = this.h.things.rest;
+    if (r) this.note(r.yaw, true, { x: r.at.x * S, y: r.at.z * S });
   }
 
   // ---------------------------------------------------------------- ngã xuống
@@ -109,7 +141,8 @@ export class Faint {
     this.from = { p: r.position.clone(), q: r.quaternion.clone(), sat: !!this.h.person.sit };
     this.sunk = rest?.kind === "ngoi" && !!(rest.desk || rest.plate);
     this.h.stop(this.sunk);
-    if (this.sunk) this.lie.p.copy(rest!.at), this.lie.q.setFromEuler(new THREE.Euler(0, rest!.yaw, 0));
+    this.kept = this.up = false;
+    if (this.sunk) this.lie.p.copy(rest!.at), this.lie.q.setFromEuler(new THREE.Euler(0, rest!.yaw, 0)), this.note(rest!.yaw);
     else this.lay();
     this.look = 1.4;
     this.sent = false;
@@ -117,23 +150,10 @@ export class Faint {
   }
   /** Nằm ngửa ra chỗ nào thoáng quanh đó, khỏi chui gầm bàn; đầu ở phía ngược với hướng mặt. */
   private lay() {
-    const p = this.h.pos(), area = this.h.area(), r = this.h.person.root, face = r.rotation.y, half = 0.6 * r.scale.y * S;
-    let best = { x: p.x, y: p.y, yaw: face }, top = -Infinity;
-    for (let n = 0; n <= 24; n++) {
-      const far = [0, 30, 58, 86][Math.ceil(n / 8)], b = (n * Math.PI) / 4, c = { x: p.x + Math.sin(b) * far, y: p.y + Math.cos(b) * far };
-      const to = move(area, p, c.x - p.x, c.y - p.y);
-      if (!canStand(area, c) || Math.hypot(to.x - c.x, to.y - c.y) > 2) continue; // có bàn chắn giữa thì không lăn qua được
-      for (let k = 0; k < 8; k++) {
-        const a = face + (k * Math.PI) / 4;
-        let open = 0;
-        for (const d of [-half, -half / 2, half / 2, half]) for (const w of [-13, 13]) open += Number(canStand(area, { x: c.x + Math.sin(a) * d + Math.cos(a) * w, y: c.y + Math.cos(a) * d - Math.sin(a) * w }));
-        const score = open - far * 0.022 - Math.abs(angDiff(face, a)) * 0.15;
-        if (score > top) (top = score), (best = { ...c, yaw: a });
-      }
-    }
-    this.h.setPos(best);
-    this.lie.p.copy(toV(best.x + Math.sin(best.yaw) * half, best.y + Math.cos(best.yaw) * half, LOW + this.h.high()));
-    this.lie.q.setFromEuler(new THREE.Euler(-Math.PI / 2, best.yaw, 0, "YXZ"));
+    const { h } = this, r = h.person.root, best = restingPlace(h.stand, h.reach, h.pos(), r.rotation.y, HALF * r.scale.y);
+    h.setPos(best);
+    Object.assign(this.lie, lying(best, r.scale.x, h.high()));
+    this.note(best.yaw);
   }
 
   // ---------------------------------------------------------------- có người tới giúp
@@ -181,8 +201,7 @@ export class Faint {
     const o = this.pal!, k = this.t / LIFT;
     if (this.sunk && k > 0.28) (this.sunk = false), this.h.things.rouse();
     o.p.root.rotation.y = turnTo(o.p.root.rotation.y, this.goal, 7 * dt);
-    o.p.bow = ease(k / 0.3) * (1 - ease((k - 0.62) / 0.38));
-    o.p.bear = ease((k - 0.3) / 0.35);
+    hoist(o.p, k);
     this.put(o, dt, 0);
     if (k < 1) return;
     this.h.setPos({ x: o.x, y: o.y }, this.goal);
@@ -243,11 +262,27 @@ export class Faint {
   }
 
   // ---------------------------------------------------------------- tỉnh lại
-  private wake() {
-    const news = sobered(), thanks = this.name && (this.phase === "giuong" || this.phase === "cong") ? ` Nhớ cảm ơn ${this.name} đã cõng về nhé!` : "", r = this.h.person.root;
+  /** Vừa hết say: báo tin, lúc này có thể còn đang trên lưng. */
+  private stir() {
+    const news = sobered(), on = this.phase === "cong", thanks = this.name && this.phase === "giuong" ? ` Nhớ cảm ơn ${this.name} đã cõng về nhé!` : on ? ` Bạn đang trên lưng ${this.name}, muốn xuống thì ${touching() ? "chạm nút Xuống" : "bấm F"}.` : "";
+    this.up = on;
+    awoke();
     if (news) toast(news + thanks, 8000);
     const bad = news && risky("da_day", 0.25); // uống quá chén thì hay đau dạ dày
     if (bad) this.h.stage.after(8500, () => toast(bad, 7000));
+  }
+  /** Bấm F lúc đang được cõng: tỉnh rồi thì xuống, còn say thì chịu. */
+  press() {
+    if (this.awake) {
+      const o = this.pal;
+      this.wake();
+      if (o) this.h.chat.bubble(o.i, any(DOWN), 3200);
+    } else if (outFor() > 0) toast(this.pal ? "Còn say lắm, chưa xuống được. Tỉnh rồi mới xuống được nhé." : "Còn say lắm, chưa dậy nổi.", 2600);
+  }
+  private wake() {
+    const r = this.h.person.root;
+    if (!this.up) this.stir();
+    this.up = this.kept = false;
     this.name = "";
     this.h.person.look = 0;
     if (this.phase === "giuong") return this.h.things.rouse(), this.set("");
@@ -280,12 +315,12 @@ export class Faint {
         const news = sobered();
         if (news) toast(news, 7000);
       }
-    } else if (left <= 0 && this.phase !== "day" && !this.sent) this.wake();
-    show(left, this.phase === "toi" ? `${this.name} đang chạy tới` : this.phase === "len" || this.phase === "cong" ? `${this.name} đang cõng bạn về` : this.phase === "giuong" ? "Bạn đang nằm trên giường" : "");
+    } else if (left <= 0 && this.phase !== "day" && this.phase !== "len" && !this.sent && !this.up) this.phase === "cong" ? this.stir() : this.wake(); // đang được đỡ lên thì lên hẳn đã
+    show(left, this.phase === "toi" ? `${this.name} đang chạy tới` : this.phase === "len" || this.phase === "cong" ? `${this.name} đang cõng bạn. Tỉnh rồi mới xuống được` : this.phase === "giuong" ? "Bạn đang nằm trên giường" : this.kept ? "Cứ nằm đây cho tỉnh rượu" : "");
     if (!this.phase) return false;
     this.t += dt;
     if (this.phase === "nga" && this.t >= FALL) this.set("nam");
-    else if (this.phase === "nam" && (this.look -= dt) <= 0) (this.look = 1), this.h.base.room && this.t > 2 && this.h.things.layDown() ? this.set("giuong") : this.seek();
+    else if (this.phase === "nam" && (this.look -= dt) <= 0) (this.look = 1), this.kept || this.h.high() ? undefined : this.h.base.room && this.t > 2 && this.h.things.layDown() ? (this.set("giuong"), this.noteBed()) : this.seek();
     else if (this.phase === "toi") this.come(dt);
     else if (this.phase === "len") this.lift(dt);
     else if (this.phase === "cong") this.bear(dt);
@@ -313,7 +348,7 @@ export class Faint {
     }
     me.bow = 0;
     me.sit = undefined;
-    me.shut = this.phase !== "day" && !(this.phase === "nga" && this.t < FALL * 0.4);
+    me.shut = !this.up && this.phase !== "day" && !(this.phase === "nga" && this.t < FALL * 0.4);
     me.look = 0;
     if (this.phase === "nga") {
       // loạng choạng một nhịp rồi đổ xuống, chạm đất nảy nhẹ
@@ -329,11 +364,11 @@ export class Faint {
       r.quaternion.copy(from.q).slerp(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.goal || new THREE.Euler().setFromQuaternion(lie.q, "YXZ").y), k);
     } else if (o) {
       const k = this.phase === "len" ? ease((this.t / LIFT - 0.28) / 0.4) : 1, c = o.p.root, bob = this.phase === "cong" ? Math.abs(Math.sin(this.t * 4.6)) * 0.012 : 0;
-      const at = c.position.clone().setY(c.position.y + bob - 0.1 * o.p.bow), q = c.quaternion;
+      const at = backOf(c, o.p.bow, bob), q = c.quaternion;
       r.position.lerpVectors(lie.p, at, k);
       r.position.y += Math.sin(k * Math.PI) * 0.1;
       r.quaternion.copy(lie.q).slerp(q, k);
-      if (k > 0.12) me.ride = onBack(c.scale.x, r.scale.x), (me.look = 0.5);
+      if (k > 0.12) me.ride = onBack(c.scale.x, r.scale.x), (me.look = this.up ? 0 : 0.5);
     }
     return true;
   }
@@ -357,4 +392,10 @@ function show(left: number, note: string) {
   if (!key) return;
   document.getElementById("faint-left")!.textContent = `Tỉnh lại sau ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   document.getElementById("faint-note")!.textContent = note;
+  document.getElementById("faint-swap")!.hidden = !canSwitch() || accounts().length < 2;
+}
+/** Nút đổi sang tài khoản khác lúc đang ngất, để tự vào vai bạn bè mà cõng. */
+export function makeFaint() {
+  const b = document.getElementById("faint-swap")!;
+  b.addEventListener("click", () => (b.blur(), switchUser() || toast("Máy hết chỗ lưu nên chưa đổi được tài khoản")));
 }

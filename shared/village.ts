@@ -7,9 +7,10 @@
  * Bến Sông, Đồi Chè đi tiếp là các xóm mới, tự mở thêm khi làng đông (homes.ts, lanes.ts).
  * Chủ nhà hiện là người mẫu; khi có server, lô đất sẽ thuộc về người chơi.
  */
-import { BULK, TILE, emptyGround, finishArea, type Animal, type Area, type Dir, type Door, type Exit, type MapObject, type Npc, type Point, type Rect } from "./world";
+import { BULK, TILE, WING_SIDES, wingX, emptyGround, finishArea, type Animal, type Area, type Dir, type Door, type Exit, type MapObject, type Npc, type Point, type Rect } from "./world";
 import { PARENTS } from "./family";
-import { outDir, outPoint } from "./placed";
+import { outDir, outPoint, placeArea } from "./placed";
+import { PADDIES, isMyPaddy, paddyArea, paddyOfPlot, paddyRect, paddySign, setPaddies, signOf } from "./ruong";
 import { CRAFT, EATS, FEAST, HILL, LAKE, RIVER, SEA, STATION, WARD, houseOfPlot, houseOfRoom, isUpper, laneOf, setMine, setPeople, USUAL, type House, type HouseType, type Land, type Mine } from "./homes";
 import { buildStreet, layoutOf, streetEnd, type Street } from "./street";
 import { laneId, newLane } from "./lanes";
@@ -21,6 +22,7 @@ import { beach, lake, lakeGate } from "./waters";
 import { OFFICE_IDS, office, ward, wardGate } from "./ward";
 import { feast } from "./feast";
 import { CLASSES, classDoor, classId, classroom } from "./school";
+import { plantUp } from "./verdure";
 
 export { CRAFT, EATS, FEAST, HILL, LAKE, RIVER, SEA, STATION, WARD }; // các khu mở thêm (dựng ở hamlets.ts, waters.ts, ward.ts, feast.ts)
 
@@ -86,6 +88,7 @@ const FIRST_AT: [area: string, numbers: number[]][] = [["duong_lang", [1, 2, 3, 
 export const streetOfHouse = (n: number) => (laneOf(n) ? laneId(laneOf(n)) : FIRST_AT.find(([, l]) => l.includes(n))?.[0]);
 /** Sân nhà `id` đã nối vào đường (toạ độ theo con đường). */
 export function placedPlot(id: string): Area | undefined {
+  if (paddyOfPlot(id)) return getArea(FIELDS).plots?.find((p) => p.area.id === id)?.area;
   const h = houseOfPlot(id), st = h && streetOfHouse(h.number);
   return st ? getArea(st).plots!.find((p) => p.area.id === id)?.area : undefined;
 }
@@ -93,7 +96,7 @@ export function placedPlot(id: string): Area | undefined {
 export function resolveSpot<S extends Spot>(s: S): S {
   const p = placedPlot(s.area), o = p?.origin;
   if (!p || !o) return s;
-  return { ...s, area: streetOfHouse(houseOfPlot(s.area)!.number)!, spawn: s.spawn ? { ...s.spawn, ...outPoint(o, s.spawn) } : p.spawn, dir: outDir(o, s.dir ?? "up"), ...(s.yaw === undefined ? {} : { yaw: s.yaw + (o.flip ? Math.PI : 0) }) };
+  return { ...s, area: paddyOfPlot(s.area) ? FIELDS : streetOfHouse(houseOfPlot(s.area)!.number)!, spawn: s.spawn ? { ...s.spawn, ...outPoint(o, s.spawn) } : p.spawn, dir: outDir(o, s.dir ?? "up"), ...(s.yaw === undefined ? {} : { yaw: s.yaw + (o.flip ? Math.PI : 0) }) };
 }
 
 // ---------------------------------------------------------------- TRUNG TÂM LÀNG
@@ -193,16 +196,17 @@ function fields(): Area {
   const ground = emptyGround();
   ground.roads.push({ x: FD_LANE.x, y: 0, w: FD_LANE.w, h: FD_H }, { x: 0, y: 11.9 * T, w: 40 * T, h: 2.3 * T });
   const rect = (x0: number, y0: number, x1: number, y1: number): Rect => ({ x: x0 * T, y: y0 * T, w: (x1 - x0) * T, h: (y1 - y0) * T });
-  // thửa ruộng, chừa bờ rộng gần một ô để đi
-  for (const [y0, y1] of [[1.5, 6.2], [7, 11.3], [14.8, 19.1], [19.9, 24.5]]) ground.paddies.push(rect(1.5, y0, 9.6, y1), rect(10.4, y0, 17.7, y1));
-  for (const [y0, y1, x1] of [[1.5, 6.2, 38.5], [7, 11.3, 34.6], [18.8, 24.5, 38.5]]) ground.paddies.push(rect(22.3, y0, 29.6, y1), rect(30.4, y0, x1, y1));
+  // thửa ruộng thẳng theo ô, giữa các thửa chừa bờ một ô để đi; thửa của người chơi là đất khô tự trồng
+  for (const p of PADDIES) isMyPaddy(p.n) ? (ground.loam ??= []).push(paddyRect(p)) : ground.paddies.push(paddyRect(p));
   const ditch = rect(22.6, 15, 38.2, 17.7);
   ground.ponds.push(ditch); // mương nước
 
   const objects: MapObject[] = [
-    ...lampPosts([[3.4, 11.8], [11, 11.8], [18.2, 11.8], [26, 11.8], [33, 11.8], [18.2, 19.5]]),
+    ...lampPosts([[3.4, 11.8], [11, 11.8], [18.2, 11.8], [24.2, 11.8], [30.5, 11.8], [18.2, 19.5]]),
     at("choi_ruong", 36.7 * T, 10.9 * T), at("dong_rom", 39 * T, 9 * T), at("dong_rom", 39.1 * T, 16.4 * T), at("bien_ra_ho", 38.6 * T, 11.8 * T),
-    at("bu_nhin", 5.8 * T, 4.4 * T), at("bu_nhin", 32.6 * T, 9.6 * T), at("bu_nhin", 14 * T, 17.4 * T), at("bu_nhin", 26.4 * T, 22 * T),
+    ...[[5.8, 4.4], [32.6, 9.6], [14, 17.4], [26.4, 22]].map(([x, y]) => at("bu_nhin", x * T, y * T)).filter((o) => ground.paddies.some((r) => o.x > r.x && o.x < r.x + r.w && o.y > r.y && o.y < r.y + r.h)),
+    ...PADDIES.map((p) => at(signOf(p), paddySign(p).x, paddySign(p).y)), // biển bán, biển tên ở đầu thửa
+    at("chum_nuoc", 17.45 * T, 6.6 * T), at("chum_nuoc", 17.45 * T, 19.6 * T), at("chum_nuoc", 22.4 * T, 6.6 * T), // múc nước tưới ruộng
     at("bien_dong_bac", 18.1 * T, 1.3 * T), at("bien_dong_tay", 1.2 * T, 11.8 * T), at("dieu", 24 * T, 13.2 * T), at("dieu_2", 16.4 * T, 12.6 * T),
   ];
   const npcs: Npc[] = [
@@ -224,7 +228,9 @@ function fields(): Area {
     { rect: { x: 0, y: 11.9 * T, w: 22, h: 2.3 * T }, to: CRAFT, ...enterStreet(CRAFT, "right"), label: "Sang Làng Nghề" },
     { rect: { x: FD_W - 22, y: 11.9 * T, w: 22, h: 2.3 * T }, to: LAKE, ...lakeGate(), label: "Ra Hồ Trăng" },
   ];
-  return finishArea({ id: FIELDS, title: "Đồng ruộng", sub: "Cánh đồng phía bắc làng", w: FD_W, h: FD_H, seed: 31, ground, objects, npcs, animals, doors: [], exits, spawn: { x: FD_LANE.x + 96, y: FD_H - 72 } });
+  const plots = PADDIES.filter((p) => isMyPaddy(p.n)).map((p) => ({ area: placeArea(paddyArea(p), p.x * T, p.y * T, false), from: 0 }));
+  const all = finishArea({ id: FIELDS, title: "Đồng ruộng", sub: "Cánh đồng phía bắc làng, có ruộng bán", w: FD_W, h: FD_H, seed: 31, ground, objects, npcs, animals, doors: [], exits, spawn: { x: FD_LANE.x + 96, y: FD_H - 72 } });
+  return plots.length ? { ...all, plots, plain: all.blocks, open: [{ x: 0, y: 0, w: FD_W, h: FD_H }] } : all;
 }
 
 const BX_W = 36 * TILE, BX_H = 20 * TILE, BX_ROAD_TOP = 9 * TILE; // bến xe
@@ -436,7 +442,7 @@ function market(): Area {
   const doors: Door[] = [
     counter(14, "Bán cá cho bà Tư hàng cá", "ban_ca", "Hàng cá bà Tư"),
     counter(8, "Mua hạt giống của chị Hoa", "hat_giong", "Hạt giống chị Hoa"),
-    counter(11, "Bán nông sản cho chú Ba thương lái", "nong_san", "Chú Ba thương lái"),
+    counter(11, "Mua bán rau quả, gạo, trứng với chú Ba", "nong_san", "Chú Ba thương lái"),
     counter(26, "Mua con giống của chú Năm", "con_giong", "Con giống chú Năm"),
     counter(29, "Mua quần áo của cô Bích", "quan_ao", "Quần áo cô Bích"),
     counter(39, "Bán cá cho cô Lan", "ban_ca", "Hàng cá cô Lan"),
@@ -636,9 +642,13 @@ function plot(h: House, { legacy = false, plan = false } = {}): Area {
     animals.length = 0;
     for (const o of objects) if (o.sprite === "xe_may") o.sprite = EMPTY;
     objects.push(at(`dat_nha_${h.number}`, ...postAt(h.land)));
+    // gian nối thêm hai bên hông, và gian đang xây (gạch cát đổ ngoài sân); để cuối danh sách cho cây giữ số thứ tự
+    const wing = (i: number, step?: number) => at(`${step ? "xay_" : ""}chai_${h.type}_${WING_SIDES[i]}${step ? `_${step}` : ""}`, hx + wingX(h.type, WING_SIDES[i]) * TILE, foot);
+    if (!plan) for (let i = 0; i < (h.wide ?? 0); i++) objects.push(wing(i)); // đất để tính cỏ mọc sẵn thì không kể gian nối
+    if (h.adding && !plan) objects.push(wing(h.wide ?? 0, h.adding), at("dong_gach", cx - 96, foot + 74), at("dong_cat", cx + 150, foot + 66));
   }
   const pens = own ? { ga: roamOf("ga_mai"), ...(pond ? { vit: roamOf("vit") } : {}), ...(coopX.chuong_lon ? { lon: roamOf("lon") } : {}), ...(coopX.chuong_trau ? { bo: roamOf("bo"), trau: roamOf("trau") } : {}) } : h.number === PARENTS ? { ga: roamOf("ga_mai") } : undefined; // chưa có nhà riêng thì nuôi gà ở chuồng nhà bố mẹ
-  const npcs: Npc[] = own ? [] : [{ preset: h.preset, x: cx + 120, y: foot + 70, dir: "down", name: h.owner }];
+  const npcs: Npc[] = own ? (h.adding ? [{ preset: "shipper", x: cx - 150, y: foot + 62, dir: "up", name: "Anh thợ hồ" }] : []) : [{ preset: h.preset, x: cx + 120, y: foot + 70, dir: "down", name: h.owner }];
   const doors = [
     { x: cx, y: foot + 18, to: insideId(h.number), spawn: interior(h, frontDoor(h)).spawn, face: "up" as Dir, label: "Vào trong nhà" },
   ];
@@ -679,6 +689,12 @@ export function resettleMine(m: Mine | undefined) {
   cache.clear();
 }
 
+/** Người chơi mua, bán ruộng: dựng lại cánh đồng. */
+export function resettlePaddies(list: number[], owner: string) {
+  setPaddies(list, owner);
+  cache.delete(FIELDS);
+}
+
 /** Vườn nhà `id` dựng như bản cũ (còn luỹ tre), để chuyển dữ liệu lưu cũ; undefined nếu không phải vườn nhà. */
 export function legacyPlot(id: string): Area | undefined {
   const h = houseOfPlot(id);
@@ -695,11 +711,13 @@ const whereabouts: Find = (key) => {
   const a = getArea(id), at = a.npcs.findIndex((n, k) => (n.key ? n.key === key : k === Number(i))), npc = a.npcs[at];
   return npc && { npc, seed: npc.seed ?? a.seed, hours: shiftsOf(a)[at] };
 };
+/** Khu ngoài trời có thêm cây bụi mọc sẵn; sân nhà, trong nhà thì không. */
+const green = (a: Area) => (a.room ? a : plantUp(a));
 export function getArea(id: string): Area {
   let a = cache.get(id);
   if (!a) {
     const h = houseOfPlot(id), inner = houseOfRoom(id);
-    a = h ? (h.vacant || (h.mine && h.mine !== "nha") ? bareLot(h, !!h.vacant) : plot(h)) : inner ? (isUpper(id) ? interior(inner, frontDoor(inner), true) : moveIn(interior(inner, frontDoor(inner)), inner, whereabouts)) : PUBLIC[id] ? PUBLIC[id]() : buildStreet(streetOf(id) ?? EAST);
+    a = h ? (h.vacant || (h.mine && h.mine !== "nha") ? bareLot(h, !!h.vacant) : plot(h)) : inner ? (isUpper(id) ? interior(inner, frontDoor(inner), true) : moveIn(interior(inner, frontDoor(inner)), inner, whereabouts)) : green(PUBLIC[id] ? PUBLIC[id]() : buildStreet(streetOf(id) ?? EAST));
     cache.set(id, a);
   }
   return a;

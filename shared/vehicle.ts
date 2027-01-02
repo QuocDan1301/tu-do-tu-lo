@@ -11,18 +11,18 @@ export const SHELF: Record<Shelf, string> = { dap: "Xe đạp", so: "Xe số", g
 export interface Vehicle { name: string; shelf: Shelf; kind: "dap" | "may"; price: number; speed: number; pull: number; note: string; colors: [name: string, hex: string][] }
 /** speed: chạy nhanh nhất (px mỗi giây, người chạy bộ là 235); pull: tăng tốc (px mỗi giây vuông). */
 export const VEHICLE: Record<VehicleId, Vehicle> = {
-  xe_dap: { name: "Xe đạp thồ", shelf: "dap", kind: "dap", price: 1200, speed: 330, pull: 340, note: "Chắc nịch, có giỏ tre đằng trước", colors: [["Xanh lơ", "#3f7f9a"], ["Đỏ", "#b8433a"], ["Xanh rêu", "#5a7a48"]] },
-  xe_mini: { name: "Xe đạp mini", shelf: "dap", kind: "dap", price: 2500, speed: 370, pull: 420, note: "Nhẹ, khung thấp dễ lên xuống", colors: [["Hồng", "#e07a9a"], ["Vàng", "#e0a93a"], ["Xanh ngọc", "#3fa08c"]] },
-  xe_so: { name: "Xe máy số", shelf: "so", kind: "may", price: 9000, speed: 500, pull: 520, note: "Bền, chạy đường làng tốt", colors: [["Đỏ", "#c23a32"], ["Xanh dương", "#2f5fa8"], ["Đen", "#34343a"]] },
-  xe_ga: { name: "Xe tay ga", shelf: "ga", kind: "may", price: 18000, speed: 580, pull: 640, note: "Êm, dễ đi", colors: [["Trắng kem", "#efe6d2"], ["Đỏ mận", "#8e2f45"], ["Xanh nhớt", "#4f8f86"]] },
-  xe_cup: { name: "Cup 50", shelf: "so", kind: "may", price: 8000, speed: 440, pull: 430, note: "Đèn tròn, yếm trắng, chạy thong thả mà bền đời", colors: [["Xanh ngọc", "#3f9488"], ["Đỏ đô", "#a5332c"], ["Xanh dương", "#3a68a0"]] },
-  xe_dream: { name: "Dream", shelf: "so", kind: "may", price: 16000, speed: 530, pull: 510, note: "Nồi đồng cối đá, chở nặng mấy cũng đi", colors: [["Nâu nho", "#5e1f28"], ["Đen", "#26272b"], ["Xanh rêu", "#2f4a3c"]] },
-  xe_sirius: { name: "Sirius", shelf: "so", kind: "may", price: 20000, speed: 600, pull: 660, note: "Gọn, đuôi vểnh, bốc nhất trong xe số", colors: [["Đỏ", "#cc2a26"], ["Xanh dương", "#1f4fa8"], ["Trắng", "#eceae4"]] },
-  xe_vision: { name: "Vision", shelf: "ga", kind: "may", price: 32000, speed: 600, pull: 620, note: "Thon, nhẹ, ai đi cũng hợp", colors: [["Trắng", "#f1efe9"], ["Đỏ", "#b3262c"], ["Xanh lam", "#33527e"]] },
-  xe_lead: { name: "Lead", shelf: "ga", kind: "may", price: 40000, speed: 620, pull: 640, note: "Cốp rộng, sàn phẳng để được cả bao gạo", colors: [["Vàng cát", "#cdb58a"], ["Đỏ mận", "#8a2536"], ["Trắng ngà", "#efe9da"]] },
-  xe_air_blade: { name: "Air Blade", shelf: "ga", kind: "may", price: 43000, speed: 670, pull: 760, note: "Dáng thể thao, đèn đôi, nhanh nhất làng", colors: [["Đỏ đen", "#c4201f"], ["Xanh xám", "#4a6a86"], ["Đen", "#2c2d32"]] },
-  xe_evo: { name: "Evo Grand", shelf: "dien", kind: "may", price: 21000, speed: 540, pull: 680, note: "Chạy điện êm ru, đèn tròn, không khói", colors: [["Xanh bạc hà", "#8fc0ac"], ["Trắng ngọc", "#f3f1ec"], ["Đỏ tươi", "#c8342f"]] },
-  xe_feliz: { name: "Feliz", shelf: "dien", kind: "may", price: 26000, speed: 580, pull: 740, note: "Chạy điện, dáng dài thanh, vọt lẹ", colors: [["Xanh đậm", "#274a6b"], ["Trắng", "#f0eee8"], ["Đen", "#2b2c31"]] },
+  xe_dap: { name: "Xe đạp thồ", shelf: "dap", kind: "dap", price: 1200, speed: 290, pull: 310, note: "Chắc nịch, có giỏ tre đằng trước", colors: [["Xanh lơ", "#3f7f9a"], ["Đỏ", "#b8433a"], ["Xanh rêu", "#5a7a48"]] },
+  xe_mini: { name: "Xe đạp mini", shelf: "dap", kind: "dap", price: 2500, speed: 325, pull: 360, note: "Nhẹ, khung thấp dễ lên xuống", colors: [["Hồng", "#e07a9a"], ["Vàng", "#e0a93a"], ["Xanh ngọc", "#3fa08c"]] },
+  xe_so: { name: "Xe máy số", shelf: "so", kind: "may", price: 9000, speed: 400, pull: 440, note: "Bền, chạy đường làng tốt", colors: [["Đỏ", "#c23a32"], ["Xanh dương", "#2f5fa8"], ["Đen", "#34343a"]] },
+  xe_ga: { name: "Xe tay ga", shelf: "ga", kind: "may", price: 18000, speed: 465, pull: 540, note: "Êm, dễ đi", colors: [["Trắng kem", "#efe6d2"], ["Đỏ mận", "#8e2f45"], ["Xanh nhớt", "#4f8f86"]] },
+  xe_cup: { name: "Cup 50", shelf: "so", kind: "may", price: 8000, speed: 350, pull: 370, note: "Đèn tròn, yếm trắng, chạy thong thả mà bền đời", colors: [["Xanh ngọc", "#3f9488"], ["Đỏ đô", "#a5332c"], ["Xanh dương", "#3a68a0"]] },
+  xe_dream: { name: "Dream", shelf: "so", kind: "may", price: 16000, speed: 425, pull: 430, note: "Nồi đồng cối đá, chở nặng mấy cũng đi", colors: [["Nâu nho", "#5e1f28"], ["Đen", "#26272b"], ["Xanh rêu", "#2f4a3c"]] },
+  xe_sirius: { name: "Sirius", shelf: "so", kind: "may", price: 20000, speed: 480, pull: 560, note: "Gọn, đuôi vểnh, bốc nhất trong xe số", colors: [["Đỏ", "#cc2a26"], ["Xanh dương", "#1f4fa8"], ["Trắng", "#eceae4"]] },
+  xe_vision: { name: "Vision", shelf: "ga", kind: "may", price: 32000, speed: 480, pull: 530, note: "Thon, nhẹ, ai đi cũng hợp", colors: [["Trắng", "#f1efe9"], ["Đỏ", "#b3262c"], ["Xanh lam", "#33527e"]] },
+  xe_lead: { name: "Lead", shelf: "ga", kind: "may", price: 40000, speed: 495, pull: 540, note: "Cốp rộng, sàn phẳng để được cả bao gạo", colors: [["Vàng cát", "#cdb58a"], ["Đỏ mận", "#8a2536"], ["Trắng ngà", "#efe9da"]] },
+  xe_air_blade: { name: "Air Blade", shelf: "ga", kind: "may", price: 43000, speed: 535, pull: 650, note: "Dáng thể thao, đèn đôi, nhanh nhất làng", colors: [["Đỏ đen", "#c4201f"], ["Xanh xám", "#4a6a86"], ["Đen", "#2c2d32"]] },
+  xe_evo: { name: "Evo Grand", shelf: "dien", kind: "may", price: 21000, speed: 430, pull: 580, note: "Chạy điện êm ru, đèn tròn, không khói", colors: [["Xanh bạc hà", "#8fc0ac"], ["Trắng ngọc", "#f3f1ec"], ["Đỏ tươi", "#c8342f"]] },
+  xe_feliz: { name: "Feliz", shelf: "dien", kind: "may", price: 26000, speed: 465, pull: 630, note: "Chạy điện, dáng dài thanh, vọt lẹ", colors: [["Xanh đậm", "#274a6b"], ["Trắng", "#f0eee8"], ["Đen", "#2b2c31"]] },
 };
 export const VEHICLE_IDS = Object.keys(VEHICLE) as VehicleId[];
 /** Gọi xe giữa câu: "xe đạp thồ", "xe Air Blade". */

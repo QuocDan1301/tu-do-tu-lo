@@ -3,9 +3,9 @@
  * Mức càng cao càng mạnh; nâng mức ở lò rèn (trả tiền, củi, gỗ và chờ rèn xong).
  * Không phụ thuộc trình duyệt: server sau này dùng lại đúng các bảng và hàm này.
  */
-import { LIVE_KEYS, LIVE_NAME, LIVE_UNIT, PRODUCE_PRICE, type LiveKey } from "./livestock";
-import { CROP, CROP_IDS, inSeason, type CropId } from "./crops";
-import { vnd } from "./money";
+import { LIVE_KEYS, LIVE_NAME, LIVE_UNIT, PRODUCE_PRICE, PRODUCE_RETAIL, type LiveKey } from "./livestock";
+import { CROP, CROP_IDS, goodName, inSeason, type CropId } from "./crops";
+import { tidy, vnd } from "./money";
 import { FISH, FISH_IDS, FAT, fatOf, kgOf, type FishId } from "./fish";
 
 export { FISH, FISH_IDS, type FishId };
@@ -83,20 +83,25 @@ export const emptyBag = (): Bag => Object.fromEntries(BAG_KEYS.map((k) => [k, 0]
 export const BAG_NAME: Record<BagKey, string> = {
   co: "Cỏ", cui: "Củi", go: "Gỗ",
   ...(Object.fromEntries(FISH_IDS.map((f) => [f, FISH[f].name])) as Record<FishId, string>),
-  ...(Object.fromEntries(CROP_IDS.map((c) => [c, CROP[c].name])) as Record<CropId, string>),
+  ...(Object.fromEntries(CROP_IDS.map((c) => [c, goodName(c)])) as Record<CropId, string>),
   ...LIVE_NAME,
 };
 /** Đếm món này theo đơn vị gì. */
 export const unitOf = (k: BagKey): string => (k in CROP ? CROP[k as CropId].unit : k in LIVE_UNIT ? LIVE_UNIT[k as LiveKey] : k === "co" || k === "cui" ? "bó" : k === "go" ? "khúc" : "con");
 export const isFish = (k: string): k is FishId => k in FISH;
-/** Lò rèn mua củi, gỗ làm chất đốt; cô bán hàng mua cá; thương lái ở chợ mua nông sản. */
+/** Giá mua vào: lò rèn mua củi, gỗ; hàng cá mua cá; chợ mua nông sản, trứng, sữa. */
 export const SELL_PRICE = {
-  cui: 40, go: 250,
+  cui: 30, go: 100,
   ...(Object.fromEntries(FISH_IDS.map((f) => [f, FISH[f].price])) as Record<FishId, number>),
   ...(Object.fromEntries(CROP_IDS.map((c) => [c, CROP[c].price])) as Record<CropId, number>),
   ...PRODUCE_PRICE,
 };
 export type SellKey = keyof typeof SELL_PRICE;
+/** Giá chợ bán ra: món nào có ở đây thì người chơi mua được ở quầy nông sản. */
+export const RETAIL: Partial<Record<BagKey, number>> = {
+  ...(Object.fromEntries(CROP_IDS.map((c) => [c, CROP[c].retail])) as Record<CropId, number>),
+  ...PRODUCE_RETAIL,
+};
 export interface Forging { tool: ToolId; to: number; readyAt: number }
 export interface Kit {
   tiers: Record<ToolId, number>;
@@ -142,7 +147,7 @@ export function cleanKit(raw: unknown): Kit {
   if (TOOL_IDS.includes(r.sel as ToolId)) k.sel = r.sel as ToolId;
   k.water = int(r.water, 0, CAN_SIZE[k.tiers.binh_tuoi], CAN_SIZE[k.tiers.binh_tuoi]);
   k.energy = int(r.energy, 0, ENERGY_MAX, ENERGY_MAX);
-  k.money = int(r.money, 0, 1e9, k.money);
+  k.money = Number.isFinite(r.money) ? tidy(Math.max(0, Math.min(1e9, r.money!))) : k.money;
   for (const b of BAG_KEYS) k.bag[b] = int(r.bag?.[b], 0, 1e6, 0);
   for (const c of FISH_IDS) {
     const l = r.log?.[c], n = int(l?.n, 0, 1e6, 0), fat = int(r.fat?.[c], 0, 1e9, 0);
@@ -196,7 +201,7 @@ export function collectForge(k: Kit, now: number): ToolId | undefined {
 
 /** Cả chỗ `what` trong túi bán được bao nhiêu; cá to được trả thêm. */
 export function worthOf(k: Kit, what: SellKey): number {
-  const n = k.bag[what], base = n * SELL_PRICE[what];
+  const n = k.bag[what], base = tidy(n * SELL_PRICE[what]);
   return isFish(what) ? base + Math.min(k.fat[what] ?? 0, Math.round(base * FAT)) : base; // đã ăn, đã bày bán bớt thì phần trả thêm cũng bớt
 }
 /** Cất con cá vừa câu vào túi, ghi sổ. `big`: to cỡ nào trong loài (0..1). */
@@ -213,8 +218,21 @@ export function sellAll(k: Kit, what: SellKey): number {
   const money = worthOf(k, what);
   k.bag[what] = 0;
   if (isFish(what)) delete k.fat[what];
-  k.money += money;
+  k.money = tidy(k.money + money);
   return money;
+}
+
+/** Lý do chưa mua được `n` món `what` ở quầy nông sản; undefined là mua được. */
+export function goodsProblem(k: Kit, what: BagKey, n: number): string | undefined {
+  const cost = tidy((RETAIL[what] ?? Infinity) * n);
+  return !RETAIL[what] ? "Chợ không bán món này" : k.money < cost ? `Còn thiếu ${vnd(cost - k.money)}` : undefined;
+}
+/** Mua nông sản, trứng, gạo của chợ theo giá bán ra. */
+export function buyGoods(k: Kit, what: BagKey, n: number): boolean {
+  if (!(n >= 1) || goodsProblem(k, what, n)) return false;
+  k.money = tidy(k.money - RETAIL[what]! * n);
+  k.bag[what] += n;
+  return true;
 }
 
 /** Lý do chưa mua được `n` gói hạt; undefined là mua được. Chỉ bán hạt đúng mùa. */

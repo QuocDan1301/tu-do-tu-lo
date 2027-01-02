@@ -69,22 +69,45 @@ const SHOWS: ((c: C, t: number) => void)[] = [
   },
 ];
 
-/** Tấm hình gắn trước màn hình của kệ tivi. */
-export function tvPicture() {
+/** Màn hình máy tính: trò chơi xếp gạch, rồi trang viết nhật ký. */
+const PC: typeof SHOWS = [
+  (c, t) => {
+    fill(c, 0, 0, W, H, "#1d2a3a");
+    fill(c, 78, 6, 84, 132, "#0f1722");
+    const C = ["#e0654f", "#f0cf4a", "#6fb0d0", "#8fc070", "#b88ad0"];
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) if ((i * 5 + j * 3) % 7 > j) fill(c, 79 + i * 12, 126 - j * 12, 11, 11, C[(i + j * 2) % 5]);
+    const y = Math.floor((t * 2.4) % 7) * 12, x = 79 + (Math.floor((t * 2.4) / 7) % 4) * 12 + 12;
+    for (const [i, j] of [[0, 0], [1, 0], [2, 0], [1, 1]]) fill(c, x + i * 12, 6 + y + j * 12, 11, 11, "#f0a0c0");
+    text(c, "Xếp gạch", 39, 30, 14, "#fff1c0");
+    text(c, String(120 + Math.floor((t * 2.4) / 7) * 40), 200, 30, 17, "#8fe0a0");
+  },
+  (c, t) => {
+    fill(c, 0, 0, W, H, "#dfe7ec");
+    fill(c, 0, 0, W, 17, "#3f6f9a");
+    fill(c, 34, 25, W - 68, H - 25, "#ffffff");
+    text(c, "Nhật ký làng quê", W / 2, 46, 14, "#2b2b30");
+    const n = Math.floor((t % 7) * 16);
+    for (let i = 0; i < 6; i++) fill(c, 48, 58 + i * 14, Math.max(0, Math.min([140, 126, 144, 110, 136, 84][i], (n - i * 18) * 8)), 5, "#a9b4bd");
+  },
+];
+
+/** Tấm hình gắn trước màn hình: giữa màn ở `at`, rộng `w`, cao `h` ô; `pc`: hình của máy tính. */
+export function tvPicture({ at, w, h, pc }: { at: [number, number, number]; w: number; h: number; pc?: boolean }) {
+  const shows = pc ? PC : SHOWS;
   const cv = document.createElement("canvas");
   cv.width = W;
   cv.height = H;
   const c = cv.getContext("2d")!, map = new THREE.CanvasTexture(cv);
   map.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }), geo = new THREE.PlaneGeometry(0.76, 0.45);
+  const mat = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }), geo = new THREE.PlaneGeometry(w, h);
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(-0.03, 0.94, -0.055);
+  mesh.position.set(...at);
   let t = 0, last = -1;
   const run = (dt: number) => {
     t += dt;
     if (t - last < 0.1) return; // mười hình mỗi giây là đủ
     last = t;
-    SHOWS[Math.floor(t / 7) % SHOWS.length](c, t);
+    shows[Math.floor(t / 7) % shows.length](c, t);
     map.needsUpdate = true;
   };
   run(0.2);

@@ -43,11 +43,16 @@ export function sip(d: DishId): string | undefined {
   if (r.t.say && v >= 1 - 1e-6) return "Tới giới hạn rồi, trời đất quay cuồng! Uống thêm nữa là ngất đấy.";
   return was <= 0 ? "Uống rồi thì không lái xe nhé. Gọi xe ôm, đi bộ, hoặc uống trà gừng chờ tỉnh." : undefined;
 }
+/** Còn đúng `left` ms nữa thì tỉnh (người khác cõng đi lúc mình không chơi, giờ giấc hai bên lệch nhau). */
+export const outUntil = (left: number) => void (tipsy.out && keep({ ...tipsy, out: Math.min(tipsy.out, gameNow() + left) }));
+/** Bản thử: ngất ngay, không uống gì, không lên cấp. */
+export const passOut = () => keep({ ...tipsy, bia: 0, ruou: 0, say: false, out: gameNow() + (OUT_HOURS * DAY_MS) / 24, up: undefined });
 /** Vừa hết ngất: trả về lời báo lên cấp. Gọi một lần sau mỗi lần ngất. */
 export function sobered(): string | undefined {
   if (!tipsy.out || outFor() > 0) return undefined;
-  const k = tipsy.up ?? "bia", u = BOOZE_INFO[k];
+  const k = tipsy.up ?? "bia", u = BOOZE_INFO[k], tried = !tipsy.up;
   keep({ ...tipsy, out: 0, up: undefined });
+  if (tried) return "Tỉnh rồi, đầu còn ong ong.";
   return `Tỉnh rồi, đầu còn ong ong. Tửu lượng ${u.name.toLowerCase()} lên cấp ${tipsy.lv[k]}: giờ uống được ${limitOf(tipsy, k)} ${u.unit}.`;
 }
 let shown = "";

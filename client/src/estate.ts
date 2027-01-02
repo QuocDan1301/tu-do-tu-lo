@@ -4,17 +4,19 @@
  */
 import { gameNow } from "./clock";
 import { did } from "./guide";
-import { dropDecor } from "./decor";
+import { decorCount, dropDecor, refitDecor } from "./decor";
 import { dropHerd, herdSize, herdWorth } from "./herd";
+import * as THREE from "three";
 import { photo } from "./g3d/photo";
 import { buildModel } from "./g3d/models";
 import { pupil } from "./school";
 import { makeSwipe } from "./swipe";
 import { clearUnderHouse, dropFarm, kit, money, openForge, redrawForge, renderHud, saveKit, toast, type PanelRow } from "./work";
 import { DAY_MS } from "../../shared/calendar";
-import { BUILD, buildProblem, buyLot, cleanEstate, houseBack, lotProblem, mineOf, phaseOf, resale, sellProblem, startBuild, stepOf, type Estate } from "../../shared/estate";
-import { HOUSE_TYPES, LAND_NAME, LOT_PRICE, hasUpper, houseOf, type HouseType } from "../../shared/homes";
-import { ROOM_SPEC, roomsOf } from "../../shared/interior";
+import { BUILD, addStep, buildProblem, buyLot, cleanEstate, finishWiden, houseBack, lotProblem, mineOf, nextType, phaseOf, resale, sellProblem, startBuild, startUpgrade, startWiden, stepOf, upgradeCost, upgradeProblem, widenCost, widenProblem, type Cost, type Estate } from "../../shared/estate";
+import { HOUSE_TYPES, LAND_NAME, LOT_PRICE, MAX_WIDE, hasUpper, houseOf, type HouseType } from "../../shared/homes";
+import { ROOM_SPEC, roomSize, roomsOf } from "../../shared/interior";
+import { WING_SIDES, wingX } from "../../shared/world";
 import { getArea, lotSize, resettleMine, streetOfHouse } from "../../shared/village";
 
 const STORE = "langpho.dat.v1";
@@ -48,20 +50,42 @@ export function estateTick() {
   if (!estate.done && phaseOf(estate, gameNow()) === "nha") {
     estate.done = true;
     save();
-    toast(`Nhà số ${estate.lot} của bạn dựng xong rồi! Trong nhà còn trống, vào bấm E để mua và bày đồ đạc nhé.`, 7000);
+    toast(`Nhà số ${estate.lot} của bạn dựng xong rồi! ${decorCount(estate.lot) ? "Đồ đạc thợ đã kê lại như cũ, món nào không vừa thì nằm trong kho." : "Trong nhà còn trống, vào bấm E để mua và bày đồ đạc nhé."}`, 7000);
+  }
+  const t = estate.build?.type, wide = estate.wide ?? 0;
+  if (t && finishWiden(estate, gameNow())) {
+    refitDecor(estate.lot, { type: t, wide }, { type: t, wide: wide + 1 });
+    save();
+    toast(`Gian bên ${SIDE_NAME[wide]} xây xong rồi! ${hasUpper(t) ? "Mỗi tầng" : "Trong nhà"} giờ rộng ${sizeText(t, wide + 1)}.`, 7000);
   }
   if (sync()) hooks.rebuilt(streetOfHouse(estate.lot)!);
 }
 /** Bảng đang mở lúc thợ làm thì giờ còn lại đếm theo. */
-export const estateBeat = () => document.getElementById("forge")!.getAttribute("aria-label") === "Nhà đất" && estate && phaseOf(estate, gameNow()) === "xay" && redrawForge();
+export const estateBeat = () => document.getElementById("forge")!.getAttribute("aria-label") === "Nhà đất" && estate && (estate.add || phaseOf(estate, gameNow()) === "xay") && redrawForge();
 
+/** Gian nối lần đầu bên trái, lần sau bên phải. */
+const SIDE_NAME = ["trái", "phải"];
+const sizeText = (t: HouseType, wide: number) => `${roomSize(t, wide).tw}×${roomSize(t, wide).th} ô`;
 /** Tên kiểu nhà đặt giữa câu. */
 const nameOf = (t: HouseType) => BUILD[t].label[0].toLowerCase() + BUILD[t].label.slice(1);
 /** Khung ảnh từng kiểu nhà: ngắm vào độ cao nào, ống kính rộng bao nhiêu. */
 const FRAME: Record<HouseType, [y: number, fov: number]> = {
   nha_tranh: [1.35, 24], nha_cap_bon: [1.3, 26], nha_hai_gian: [1.35, 30], nha_san: [1.95, 31], nha_mai_bang: [1.6, 31], nha_chu_l: [1.5, 36], nha_ba_gian: [1.35, 37], nha_hai_tang: [2.4, 34], nha_vuon: [1.75, 38],
 };
-const housePic = (t: HouseType, step = 0, size = 192) => photo(`nha_dat_${t}_${step}_${size}`, () => buildModel(step ? `xay_${t}_${step}` : t), { from: [5, 4.6, 12], at: [0, FRAME[t][0], -0.8], fov: FRAME[t][1], size });
+/** Ảnh nhà: `step` đang dựng tới đâu, `wide` đã nối mấy gian, `add` gian đang xây tới đâu. */
+const housePic = (t: HouseType, step = 0, size = 192, wide = 0, add = 0) => {
+  const cx = wide + (add ? 1 : 0) === 1 && !step ? -0.6 : 0, n = step ? 0 : wide + (add ? 1 : 0);
+  return photo(`nha_dat_${t}_${step}_${size}_${wide}_${add}`, () => {
+    if (!n) return buildModel(step ? `xay_${t}_${step}` : t);
+    const g = new THREE.Group().add(buildModel(t));
+    for (let i = 0; i < n; i++) {
+      const s = WING_SIDES[i], w = buildModel(add && i === n - 1 ? `xay_chai_${t}_${s}_${add}` : `chai_${t}_${s}`);
+      w.position.x = wingX(t, s);
+      g.add(w);
+    }
+    return g;
+  }, { from: [5 + cx, 4.6, 12], at: [cx, FRAME[t][0], -0.8], fov: FRAME[t][1] + n * 4, size });
+};
 const landPic = (n: number) => photo(`lo_dat_${n}`, () => buildModel(`dat_ban_${n}`), { from: [1.2, 1.7, 4.6], at: [0, 0.78, 0] });
 /** Còn bao lâu: giờ trong làng, và phút thật. */
 function leftText(ms: number) {
@@ -70,6 +94,7 @@ function leftText(ms: number) {
 }
 
 let selling = false;
+let upping = false; // đã bấm một lần để lên cấp
 let choosing = false; // đang xem các kiểu nhà để đổi
 let sure: HouseType | undefined; // kiểu nhà đã bấm một lần để đổi
 let looking: HouseType = "nha_tranh"; // đang lướt tới kiểu nhà nào
@@ -82,7 +107,7 @@ function change(text: string) {
 }
 
 export function openEstate(lot: number) {
-  selling = choosing = false;
+  selling = choosing = upping = false;
   sure = undefined;
   const mine = estate?.lot === lot, land = houseOf(lot)!.land, { w, h: d } = lotSize(land), street = streetOfHouse(lot)!, inLane = getArea(street).title;
   const extras = () => {
@@ -149,6 +174,55 @@ export function openEstate(lot: number) {
     });
     return { whole: el, img: "", name: "", lines: [], btns: [] };
   };
+  const costChips = (c: Cost) => {
+    const el = Object.assign(document.createElement("div"), { className: "cost" });
+    for (const [s, short] of [[money(c.money), c.money > kit.money], [`${c.go} gỗ`, c.go > kit.bag.go], [`${c.cui} củi`, c.cui > kit.bag.cui], [`Thợ làm ${c.days} ngày`, false]] as [string, boolean][]) el.append(Object.assign(document.createElement("i"), { textContent: s, className: short ? "short" : "" }));
+    return el;
+  };
+  /** Hai cách nâng cấp căn nhà đang ở: làm rộng, và lên kiểu nhà kế tiếp. */
+  const upgrades = (e: Estate, t: HouseType, wide: number, now: number): PanelRow[] => {
+    const out: PanelRow[] = [], next = nextType(t), up = upgradeCost(e), floors = hasUpper(t) ? "Mỗi tầng" : "Trong nhà";
+    if (wide < MAX_WIDE) {
+      const c = widenCost(t, wide + 1);
+      out.push({
+        img: housePic(t, 0, 192, wide + 1), name: `Làm rộng nhà (lần ${wide + 1} trên ${MAX_WIDE})`, lines: [`Xây thêm gian bên ${SIDE_NAME[wide]}. ${floors} từ ${sizeText(t, wide)} thành ${sizeText(t, wide + 1)}`, "Thợ làm vẫn ở trong nhà được, đồ đạc giữ nguyên"], extra: costChips(c),
+        btns: [{
+          text: "Làm rộng", gilt: true, off: widenProblem(kit, e, now),
+          run: () => {
+            if (!startWiden(kit, e, gameNow())) return;
+            const say = `Thợ tới rồi! ${c.days} ngày nữa là có thêm gian bên ${SIDE_NAME[wide]}. Bạn cứ ở trong nhà như thường.`;
+            change(say);
+            const cleared = clearUnderHouse(`nha_${lot}`);
+            if (cleared) toast(`${say} Đã dọn ${cleared} ô luống chỗ xây, hạt giống và nông sản chín về túi của bạn.`, 8000);
+            hooks.rebuilt(street);
+            redrawForge();
+          },
+        }],
+      });
+    }
+    if (next && up)
+      out.push({
+        img: housePic(next, 0, 192, wide), name: `Lên ${nameOf(next)} (cấp ${HOUSE_TYPES.indexOf(next) + 1} trên ${HOUSE_TYPES.length})`,
+        lines: [`${hasUpper(t) && !hasUpper(next) ? `Từ hai tầng, mỗi tầng ${sizeText(t, wide)}, thành một tầng rộng` : `${floors} từ ${sizeText(t, wide)} thành${hasUpper(next) && !hasUpper(t) ? " hai tầng, mỗi tầng" : ""}`} ${sizeText(next, wide)}${wide ? ", gian đã nối vẫn còn" : ""}`, `Chỉ trả phần chênh. Đồ đạc giữ nguyên${hasUpper(t) ? ", riêng đồ tầng trên vào kho" : ""}; lúc dựng thì chưa vào nhà được, vật nuôi gửi hàng xóm`], extra: costChips(up),
+        btns: [{
+          text: upping ? "Bấm lần nữa để dựng" : "Lên cấp", gilt: true, off: upgradeProblem(kit, e, now),
+          run: () => {
+            if (!upping) return (upping = true), redrawForge();
+            upping = false;
+            if (!startUpgrade(kit, e, gameNow())) return redrawForge();
+            refitDecor(lot, { type: t, wide }, { type: next, wide });
+            did("nha");
+            const say = `Thợ tới rồi! ${up.days} ngày nữa là có ${nameOf(next)}. Đồ đạc thợ giữ giúp, xong sẽ kê lại.`;
+            change(say);
+            const cleared = clearUnderHouse(`nha_${lot}`);
+            if (cleared) toast(`${say} Đã dọn ${cleared} ô luống dưới nền nhà mới, hạt giống và nông sản chín về túi của bạn.`, 8000);
+            hooks.rebuilt(street);
+            redrawForge();
+          },
+        }],
+      });
+    return out;
+  };
   const rows = (): PanelRow[] => {
     const now = gameNow();
     if (!mine)
@@ -175,10 +249,15 @@ export function openEstate(lot: number) {
           { img: housePic(t), name: "Đổi kiểu nhà", lines: [`Dỡ ${nameOf(t)} thu lại ${money(houseBack(e))}, trừ luôn vào tiền dựng nhà mới`, "Cây cối giữ nguyên. Luống nằm dưới nền nhà mới thì thợ dọn, trả lại hạt giống. Đồ đạc vào kho, vật nuôi gửi nhờ hàng xóm tới khi xong"], btns: [{ text: "Quay lại", run: () => ((choosing = false), (sure = undefined), redrawForge()) }] },
           designs(e, now),
         ];
-      return [
-        { img: housePic(t), name: `${BUILD[t].label} số ${lot}`, lines: [`${extras()}. Của ${pupil()}`, "Vào nhà bấm E để mua và bày đồ đạc"], btns: [{ text: "Đổi kiểu nhà", run: () => ((choosing = true), (selling = false), redrawForge()) }] },
-        sell(e),
-      ];
+      const wide = e.wide ?? 0, info: PanelRow = {
+        img: housePic(t, 0, 192, wide), name: `${BUILD[t].label} số ${lot}`, lines: [`${hasUpper(t) ? "Hai tầng, mỗi tầng" : "Trong nhà"} ${sizeText(t, wide)}${wide ? `, đã nối thêm ${wide} gian` : ""}. ${extras()}`, "Vào nhà bấm E để mua và bày đồ đạc"],
+        btns: e.add ? [] : [{ text: "Đổi kiểu nhà", run: () => ((choosing = true), (selling = upping = false), redrawForge()) }],
+      };
+      if (e.add) {
+        const k = addStep(e, now)!;
+        return [info, { img: housePic(t, 0, 192, wide, k), name: `Đang xây thêm gian bên ${SIDE_NAME[wide]}`, lines: [k === 1 ? "Thợ đang đổ móng, dựng cột. Bạn vẫn ở trong nhà được" : "Thợ đang xây tường, gác mái. Bạn vẫn ở trong nhà được", leftText(e.add.ready - now)], btns: [] }, sell(e)];
+      }
+      return [info, ...upgrades(e, t, wide, now), sell(e)];
     }
     return [designs(e, now), sell(e)];
   };
@@ -194,5 +273,5 @@ export function openEstate(lot: number) {
 export function estateText(): string {
   if (!estate) return "Đang ở cùng bố mẹ, nhà số 4 Xóm Đông. Đủ tiền thì tìm biển Đất bán ở các xóm mới mở";
   const t = estate.build?.type, where = `số ${estate.lot}, ${getArea(streetOfHouse(estate.lot)!).title}`, p = phaseOf(estate, gameNow());
-  return t && p === "nha" ? `${BUILD[t].label} ${where}` : `Lô đất ${where}${t ? `, đang dựng ${nameOf(t)}` : ", chưa dựng nhà"}`;
+  return t && p === "nha" ? `${BUILD[t].label} ${where}${estate.wide ? `, đã nối thêm ${estate.wide} gian` : ""}${estate.add ? ", đang xây thêm gian nữa" : ""}` : `Lô đất ${where}${t ? `, đang dựng ${nameOf(t)}` : ", chưa dựng nhà"}`;
 }

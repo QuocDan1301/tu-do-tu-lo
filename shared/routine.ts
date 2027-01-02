@@ -105,7 +105,7 @@ export function gridOf(area: Area): Grid {
     for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) cost[j * W + i] = Math.max(cost[j * W + i], v);
   };
   const folk = new Set(area.npcs.map((n) => `${n.x - 14},${n.y - 12}`));
-  for (const p of area.ground.paddies) paint(p.x, p.y, p.w, p.h, 8);
+  for (const p of [...area.ground.paddies, ...(area.ground.loam ?? [])]) paint(p.x, p.y, p.w, p.h, 8);
   for (const b of area.blocks) paint(b.x, b.y, b.w, b.h, b.w === 28 && b.h === 14 && folk.has(`${b.x},${b.y}`) ? FOLK : WALL); // chỗ có người hay đứng thì đi vòng
   // mảng liền nhau rộng nhất là chỗ đi lại chung, chỗ khác là góc bị quây kín
   const zone = new Int32Array(W * H), stack: number[] = [];

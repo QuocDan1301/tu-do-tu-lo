@@ -116,7 +116,7 @@ function fieldOf(): NonNullable<typeof field> {
   return (field = { of: all, cv, k });
 }
 const FIELD = ["#90c35d", "#d9c566", "#b6cb66", "#84ba58", "#d9c566", "#90c35d", "#84ba58", "#b6cb66"];
-const TREES: Record<string, [number, string, string]> = { cay_buoi: [0.95, "#5f9a3f", "#3f6f2a"], cay_cau: [0.55, "#78ad4c", "#4c7a30"], cay_chuoi: [0.7, "#86bd4e", "#568a30"], cay_phuong: [1.05, "#e2573a", "#8f3322"], cay_dua: [0.8, "#74ab4a", "#47752d"], cay_xoai: [1, "#568f3a", "#386427"], cay_mit: [0.95, "#4f8a3c", "#335f28"] };
+const TREES: Record<string, [number, string, string]> = { cay_buoi: [0.95, "#5f9a3f", "#3f6f2a"], cay_cau: [0.55, "#78ad4c", "#4c7a30"], cay_chuoi: [0.7, "#86bd4e", "#568a30"], cay_khom_chuoi: [0.85, "#86bd4e", "#568a30"], cay_khom_chuoi_2: [0.8, "#86bd4e", "#568a30"], cay_du_du: [0.6, "#74ae4c", "#4b7d33"], cay_khom_lau: [0.5, "#c9c489", "#8f9450"], cay_hoa_giay: [0.65, "#e8609c", "#9c3a68"], cay_phuong: [1.05, "#e2573a", "#8f3322"], cay_dua: [0.8, "#74ab4a", "#47752d"], cay_xoai: [1, "#568f3a", "#386427"], cay_mit: [0.95, "#4f8a3c", "#335f28"] };
 /** Vẽ đất của cả làng lên khung W x H: (x0, y0) là góc trên trái tính bằng ô, `z` px màn hình trên một ô. `skip`: khu người gọi tự vẽ. */
 export function drawLand(c: CanvasRenderingContext2D, x0: number, y0: number, z: number, W: number, H: number, left: { n: number }, skip?: string) {
   const { cv, k, of } = fieldOf(), w = of.world, sx = (x0 - w.x + EDGE) * k, sy = (y0 - w.y + EDGE) * k;

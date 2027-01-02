@@ -101,14 +101,14 @@ export class Stage {
 
     const s = this.sun;
     s.castShadow = true;
-    s.shadow.mapSize.setScalar(LITE ? 1024 : 2048);
+    s.shadow.mapSize.setScalar(LITE ? 1536 : 2048);
     const c = s.shadow.camera;
     c.left = c.bottom = -REACH;
     c.right = c.top = REACH;
     c.near = 1;
     c.far = 60;
     c.layers.enable(SHADE); // thấy thêm khối thô dành riêng cho bóng
-    s.shadow.radius = LITE ? 1.4 : 2.6; // viền bóng mềm
+    s.shadow.radius = LITE ? 1.6 : 2.6; // viền bóng mềm
     s.shadow.bias = -0.0006;
     s.shadow.normalBias = 0.03;
     this.scene.add(s, s.target, this.hemi, this.fill, this.fill.target);
@@ -128,6 +128,8 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Khoảng cách người chơi tự chụm, lăn ra: giữ nguyên khi sang khu khác. */
+  private mine?: number;
   /** Ngoài trời hay trong phòng (màu trời, nắng, sương do sky.ts lo). */
   setRoom(inside?: THREE.Box3) {
     const room = !!inside;
@@ -136,8 +138,9 @@ export class Stage {
     this.aim = undefined;
     this.scene.background = new THREE.Color("#1c130d"); // ngoài trời thì sky.ts đổi theo giờ
     this.scene.fog = null;
-    this.dist = room ? 5.6 : 7;
-    this.pitch = room ? 0.72 : 0.5;
+    const small = window.innerHeight < 560; // điện thoại nằm ngang: đứng gần hơn cho thấy rõ người
+    this.dist = room ? 5.6 : (this.mine ?? (small ? 5.3 : 7));
+    this.pitch = room ? 0.72 : small ? 0.56 : 0.5;
     this.near = this.dist;
   }
 
@@ -183,7 +186,7 @@ export class Stage {
       drag.x = m.x;
       drag.y = m.y;
       if (two) {
-        if (!this.room && m.gap > 10 && pinch > 10) this.dist = clamp((this.dist * pinch) / m.gap, 2.6, 14);
+        if (!this.room && m.gap > 10 && pinch > 10) this.mine = this.dist = clamp((this.dist * pinch) / m.gap, 2.6, 14);
         pinch = m.gap;
       }
       if (drag.moved < (touch ? 9 : 5) || (touch && !two && this.dragsItem?.())) return;
@@ -209,7 +212,7 @@ export class Stage {
     el.addEventListener("wheel", (e) => {
       e.preventDefault();
       if (this.room) return; // trong nhà cố định khoảng cách
-      this.dist = clamp(this.dist * Math.exp(e.deltaY * 0.0011), 2.6, 14);
+      this.mine = this.dist = clamp(this.dist * Math.exp(e.deltaY * 0.0011), 2.6, 14);
     }, { passive: false });
   }
 
@@ -406,7 +409,9 @@ export class Stage {
 
   /** Máy vẽ không kịp thì tự hạ độ nét (xem quality.ts). `dt`: giây từ khung hình trước. */
   tune(dt: number) {
-    if (pace(dt)) this.resize();
+    // kéo cửa sổ sang màn hình khác, phóng to trang, xoay điện thoại: có khi trình duyệt không báo, hình bị kéo giãn nên mờ
+    const r = this.renderer, c = r.domElement, k = ratio();
+    if (pace(dt) || Math.abs(r.getPixelRatio() - k) > 0.001 || c.width !== Math.floor(Math.max(1, innerWidth) * k) || c.height !== Math.floor(Math.max(1, innerHeight) * k)) this.resize();
   }
 
   render() {

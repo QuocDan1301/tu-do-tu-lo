@@ -3,6 +3,7 @@
  * Không phụ thuộc trình duyệt: server sau này kiểm tra lại đúng các hàm này.
  */
 import { FURNITURE, MAX_ITEMS, furnitureOf } from "./interior";
+import { WARES } from "./homeware";
 import type { Kit } from "./tools";
 import { vnd } from "./money";
 
@@ -10,6 +11,7 @@ export const FURN_PRICE: Record<string, number> = {
   ban_tho: 2500, cau_doi: 300, sap_go: 3500, ban_tra: 900, ghe_tua: 350, ghe_dau: 120, ban_hoc: 1200,
   giuong_tre: 800, tu_che: 4000, tu_quan_ao: 1800, ke_tivi: 5000, bep_cui: 500, chum_gao: 300, quat_cay: 900,
   chau_cay: 400, chieu_coi: 200, tham_do: 500, tranh_ga: 250, dong_ho: 1500, lich_treo: 60, bang_khen: 80, cua_so: 400,
+  ...Object.fromEntries(WARES.map((w) => [w.id, w.price])),
 };
 const BACK = 0.5; // bán lại được nửa giá
 

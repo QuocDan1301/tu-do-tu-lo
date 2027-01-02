@@ -3,12 +3,12 @@
  * và luật dùng dụng cụ, gieo hạt, thu hoạch lên các ô đó. Lưới ô là ô bản đồ 64px.
  * Không phụ thuộc trình duyệt: server sau này kiểm tra lại đúng hàm useTool này.
  */
-import { TILE, isSea, FOOT_W, FOOT_H, solidRect, type Area, type Dir, type Point, type Rect } from "./world";
+import { TILE, isSea, isWing, FOOT_W, FOOT_H, solidRect, type Area, type Dir, type Point, type Rect } from "./world";
 import { outCell, outRect } from "./placed";
 import { AXE_POWER, CAN_SIZE, ENERGY_COST, TOOL_NAME, toolInHand, toolArea, type Bag, type Kit } from "./tools";
 import { DAY_MS, SEASON_NAME, seasonAt } from "./calendar";
 import { rainSpans } from "./weather";
-import { CROP, cleanCrop, daysLeft, growCrop, harvestCrop, inSeason, isRipe, plantCrop, seasonsText, type CropId, type CropState } from "./crops";
+import { CROP, cleanCrop, daysLeft, growCrop, harvestCrop, inSeason, isAdult, isRipe, plantCrop, resting, seasonsText, seedName, stageOf, type CropId, type CropState } from "./crops";
 
 // ---------------------------------------------------------------- CỎ, CÀNH, GỐC
 export type NodeKind = "co_dai" | "canh_kho" | "goc_cay" | "goc_to";
@@ -203,6 +203,8 @@ export function fieldNodes(area: Area): FieldNode[] {
     const kind: NodeKind | undefined = r < 0.22 ? "co_dai" : r < 0.3 ? "canh_kho" : r < 0.36 ? "goc_cay" : r < 0.42 && big ? "goc_to" : undefined;
     if (kind) list.push({ id: id++, kind, cx, cy });
   }
+  const wings = area.objects.filter((q) => isWing(q.sprite)).map((q) => solidRect(q)!); // gian nối thêm đè lên chỗ nào thì thợ dọn chỗ đó, số thứ tự của cỏ còn lại không đổi
+  if (wings.length) list = list.filter((n) => !wings.some((w) => overlap(w, { x: n.cx * TILE, y: n.cy * TILE, w: TILE, h: TILE })));
   nodeCache.set(area, list);
   return list;
 }
@@ -250,7 +252,7 @@ export function growAll(farm: FarmState, now: number, only?: string[]): string[]
   return out;
 }
 /** Dáng cây để biết có cần vẽ lại không. */
-export const cropLook = (c: CropState) => (c.dead ? "dead" : isRipe(c) ? "ripe" : `${Math.floor((c.grown / (CROP[c.id].days * DAY_MS)) * 4)}${c.picked ? "p" : ""}`);
+export const cropLook = (c: CropState) => (c.dead ? "dead" : isRipe(c) ? "ripe" : CROP[c.id].tree ? `t${stageOf(c)}` : `${Math.floor((c.grown / (CROP[c.id].days * DAY_MS)) * 4)}${c.picked ? "p" : ""}`);
 
 const RAIN_SLACK = DAY_MS / 24; // đang mưa thì mỗi giờ game mới ghi lại một lần
 /** Mưa tưới mọi ô đã xới, kể cả những trận mưa lúc vắng mặt. Trả về true nếu có gì đổi. */
@@ -322,6 +324,7 @@ export interface UseResult {
   pulled?: CropId; // vừa nhổ cây héo
 }
 
+const TREE_HP = 6; // cây ăn quả tự trồng: chặt bấy nhiêu sức mới đổ
 /** Ô ngay trước mặt. */
 export function frontCell(pos: Point, dir: Dir): [number, number] {
   const [fx, fy] = DIRV[dir];
@@ -362,11 +365,11 @@ function plant(kit: Kit, area: Area, farm: FarmState, pos: Point, dir: Dir, now:
   const id = kit.hand!;
   const spec = CROP[id];
   if (!area.field) return { ok: false, msg: "Chỉ gieo được trong vườn nhà" };
-  if (kit.seeds[id] <= 0) return { ok: false, msg: `Hết hạt ${spec.name.toLowerCase()}, ra chợ mua thêm` };
+  if (kit.seeds[id] <= 0) return { ok: false, msg: `Hết ${seedName(id).toLowerCase()}, ra chợ mua thêm` };
   const [cx, cy] = frontCell(pos, dir);
   const k = cellKey(cx, cy);
   if (farm.crops[k]) return { ok: false, msg: hold ? "" : "Ô này đã có cây" };
-  if (!farm.tilled[k]) return { ok: false, msg: "Xới đất bằng cuốc trước rồi mới gieo" };
+  if (!farm.tilled[k]) return { ok: false, msg: `Xới đất bằng cuốc trước rồi mới ${spec.sow === "hat" ? "gieo" : "trồng"}` };
   if (!inSeason(id, now)) return { ok: false, msg: `${spec.name} không trồng được mùa ${SEASON_NAME[seasonAt(now)]} (trồng mùa ${seasonsText(id)})` };
   growAll(farm, now, [k]);
   farm.crops[k] = plantCrop(id, now);
@@ -376,13 +379,15 @@ function plant(kit: Kit, area: Area, farm: FarmState, pos: Point, dir: Dir, now:
 }
 
 /** Mô tả ngắn cây ở ô trước mặt, để hiện khi đứng nhìn. */
-export function cropInfo(farm: FarmState, k: string): string | undefined {
+export function cropInfo(farm: FarmState, k: string, now: number): string | undefined {
   const c = farm.crops[k];
   if (!c) return undefined;
   const name = CROP[c.id].name;
   if (c.dead) return `${name} héo rồi, bấm Space để nhổ`;
   if (isRipe(c)) return `${name} chín rồi, bấm Space để hái`;
   const left = daysLeft(c);
+  if (isAdult(c)) return resting(c, now) ? `${name}: chờ tới mùa ${seasonsText(c.id)} mới ra quả` : `${name}: đang ra quả, còn ${left} ngày nữa thì chín`;
+  if (CROP[c.id].tree) return `${name}: còn ${left} ngày tưới nữa thì lớn${farm.wet[k] ? "" : " · đất khô, cần tưới"}`;
   return `${name}: còn ${left} ngày tưới nữa thì ${c.picked ? "ra lứa mới" : "chín"}${farm.wet[k] ? "" : " · đất khô, cần tưới"}`;
 }
 
@@ -409,7 +414,7 @@ export function useTool(kit: Kit, area: Area, farm: FarmState, pos: Point, dir: 
     kit.water = CAN_SIZE[tier];
     return { ok: true, refill: true, msg: "Đã múc đầy bình", cells: [] };
   }
-  if (!area.field) return { ok: false, msg: "Dụng cụ chỉ dùng được trong vườn nhà" };
+  if (!area.field) return { ok: false, msg: "Dụng cụ chỉ dùng được trong vườn nhà và ruộng của bạn" };
   const cost = ENERGY_COST[t][tier];
   const keys = cells.map(([x, y]) => cellKey(x, y));
   const alive = new Map(fieldNodes(area).filter((n) => nodeAlive(n, farm)).map((n) => [cellKey(n.cx, n.cy), n]));
@@ -436,7 +441,7 @@ export function useTool(kit: Kit, area: Area, farm: FarmState, pos: Point, dir: 
     // ô ngay trước mặt đã xới thì cuốc lần nữa là lấp đất lại, trả về cỏ như ban đầu (cả các ô đã xới khác trong tầm cuốc)
     if (farm.tilled[front]) {
       if (hold) return { ok: false, msg: "Đất đã xới rồi" };
-      if (farm.crops[front]) return { ok: false, msg: "Đang có cây, cuốc vào là hỏng cây" };
+      if (farm.crops[front]) return { ok: false, msg: CROP[farm.crops[front].id].tree ? "Đang có cây, muốn bỏ thì dùng rìu mà đốn" : "Đang có cây, cuốc vào là hỏng cây" };
       if (tired()) return { ok: false, msg: "Mệt rồi, nghỉ một lát cho lại sức" };
       const back = keys.filter((k) => farm.tilled[k] && !farm.crops[k]); // không lấp ô đang có cây
       for (const k of back) {
@@ -470,6 +475,17 @@ export function useTool(kit: Kit, area: Area, farm: FarmState, pos: Point, dir: 
     if (tired()) return { ok: false, msg: "Mệt rồi, nghỉ một lát cho lại sức" };
     for (const n of weeds) farm.nodes[n.id] = { cut: now };
     return spend({ ok: true, cells: weeds.map((n) => cellKey(n.cx, n.cy)), gains: { co: weeds.length }, cleared: true, node: weeds[0] });
+  }
+
+  // rìu: đốn cây ăn quả đã trồng ở ô trước mặt (chặt mấy nhát mới đổ, khỏi lỡ tay)
+  const planted = farm.crops[keys[0]];
+  if (planted && CROP[planted.id].tree) {
+    if (tired()) return { ok: false, msg: "Mệt rồi, nghỉ một lát cho lại sức" };
+    const name = CROP[planted.id].name;
+    planted.cut = (planted.cut ?? 0) + AXE_POWER[tier];
+    if (planted.cut < TREE_HP) return spend({ ok: true, cells: [keys[0]], msg: `Đang đốn cây ${name.toLowerCase()}: còn ${TREE_HP - planted.cut}/${TREE_HP}` });
+    delete farm.crops[keys[0]];
+    return spend({ ok: true, cells: [keys[0]], gains: { cui: 2 }, msg: `Đã đốn cây ${name.toLowerCase()}` });
   }
 
   // rìu: chặt cành khô, gốc cây ở ô trước mặt; không có thì chặt cây trang trí trước mặt

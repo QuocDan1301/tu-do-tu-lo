@@ -7,15 +7,17 @@
 import { touching } from "./touch";
 import * as THREE from "three";
 import {
-  CATEGORIES, FURNITURE, MAX_ITEMS, cleanDecor, defaultDecor, homeDecor, fitsIn, footprint, furnitureOf, porchDecor, placeProblem, snap, spotOn, withFurniture, yawOf,
+  CATEGORIES, FURNITURE, MAX_ITEMS, cleanDecor, defaultDecor, homeDecor, fitsIn, footprint, furnitureOf, insideId, makeRoom, refit, roomsOf, porchDecor, placeProblem, snap, spotOn, withFurniture, yawOf,
   type Furniture, type Placed,
 } from "../../shared/interior";
 import type { Area, Point } from "../../shared/world";
-import { houseOfRoom, isUpper, type HouseType } from "../../shared/homes";
+import { hasUpper, houseOfRoom, isUpper, type HouseType } from "../../shared/homes";
+import { isBed } from "../../shared/interact";
 import { FURN_PRICE, cleanStore, furnBack, furnKeep, furnProblem, furnTake, type Store } from "../../shared/furnish";
 import { disposeTree, S } from "./g3d/core";
 import { kit, money, renderHud, saveKit, toast } from "./work";
-import { furnitureModel } from "./g3d/furniture";
+import { furnitureModel, modeled } from "./g3d/furniture";
+import { canSnap, photo } from "./g3d/photo";
 import { EASE, clamp, type Stage } from "./g3d/stage";
 
 const STORE = "langpho.decor.v1";
@@ -49,15 +51,60 @@ export function dropDecor(id: string) {
   localStorage.setItem(STORE, JSON.stringify(all));
 }
 
+/** Nhà số `lot` làm rộng hay lên kiểu khác: đồ đang bày dời theo phòng mới; kiểu mới không có tầng trên thì đồ tầng trên vào kho. */
+export function refitDecor(lot: number, from: { type: HouseType; wide: number }, to: { type: HouseType; wide: number }) {
+  const all = loadAll();
+  for (const up of [false, true]) {
+    const id = insideId(lot, up), list = all[id];
+    if (Array.isArray(list) && (!up || (hasUpper(from.type) && hasUpper(to.type)))) all[id] = refit(makeRoom(from.type, up, from.wide).room, makeRoom(to.type, up, to.wide).room, list);
+  }
+  localStorage.setItem(STORE, JSON.stringify(all));
+  if (!hasUpper(to.type)) roomsOf(lot).slice(1).forEach(dropDecor);
+}
+/** Trong nhà số `lot` đang bày mấy món. */
+export const decorCount = (lot: number) => {
+  const all = loadAll();
+  return roomsOf(lot).reduce((n, id) => n + (Array.isArray(all[id]) ? (all[id] as unknown[]).length : 0), 0);
+};
+/** Phòng của mình kèm đồ đã bày, để tìm chỗ đứng không vướng. */
+export const furnished = (a: Area): Area => withFurniture(a, a.blocks, cleanDecor(a.room!, loadAll()[a.id]));
+
 /** Phòng `id` của người chơi có giường chưa. */
 export const hasBed = (id: string) => {
   const list = loadAll()[id];
-  return Array.isArray(list) && list.some((p) => p?.k === "giuong_tre");
+  return Array.isArray(list) && list.some((p) => isBed(p?.k));
 };
 /** Đồ bày trên một ban công, để dựng cho người đứng ngoài đường nhìn lên cũng thấy. */
 export const onPorch = (porch: Area, mine: boolean): Placed[] => (mine ? cleanDecor(porch.room!, loadAll()[porch.id]) : porchDecor(porch.room!));
 
-const furnSVG = (f: Furniture, px?: number) => LangPhoFurn.furnitureSVG(f.id, f.w, f.h, px);
+/** Ảnh nhỏ của món đồ trong bảng: chụp từ mô hình 3D, mỗi lúc một món cho khỏi khựng; thảm, tranh cũ thì dùng hình vẽ. */
+const shots = new Map<string, string>();
+let waiting: [Furniture, HTMLImageElement][] = [];
+function snapNext() {
+  const q = waiting.shift();
+  if (!q) return;
+  const [f, img] = q;
+  if (img.isConnected && canSnap()) img.src = itemPhoto(f);
+  if (waiting.length) requestAnimationFrame(snapNext);
+}
+function itemPhoto(f: Furniture) {
+  let u = shots.get(f.id);
+  if (!u) {
+    const g = furnitureModel(f), b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+    const d = new THREE.Vector3(...({ san: [0.42, 0.42, 1], tham: [0.15, 1.5, 1], tuong: [0.22, 0.1, 1] }[f.place] as [number, number, number])).normalize().multiplyScalar((r * 0.94) / Math.sin(0.227)).add(c);
+    shots.set(f.id, (u = photo(`do_${f.id}`, () => g, { at: [c.x, c.y, c.z], from: [d.x, d.y, d.z] })));
+  }
+  return u;
+}
+function showItem(f: Furniture, img: HTMLImageElement) {
+  if (!modeled(f.id)) img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(LangPhoFurn.furnitureSVG(f.id, f.w, f.h));
+  else if (shots.has(f.id)) img.src = shots.get(f.id)!;
+  else {
+    img.src = BLANK;
+    if (waiting.push([f, img]) === 1) requestAnimationFrame(snapNext);
+  }
+}
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 
 /** Thứ cảnh chơi cung cấp cho phần trang trí. */
 export interface DecorHost {
@@ -555,13 +602,14 @@ function sell(k: string) {
 function renderItems() {
   const box = $("decor-items"), stock = tab === STOCK, small = (text: string) => Object.assign(document.createElement("small"), { textContent: text });
   box.replaceChildren();
+  waiting = [];
   for (const f of FURNITURE.filter((x) => (stock ? store[x.id] > 0 : x.cat === tab) && (active?.allows(x.id) ?? true))) {
     const have = store[f.id] ?? 0, cell = document.createElement("div"), b = document.createElement("button");
     b.type = "button";
     b.title = f.label;
     b.classList.toggle("poor", !!furnProblem(kit, store, f.id));
     const img = new Image();
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(furnSVG(f));
+    showItem(f, img);
     img.alt = "";
     const label = document.createElement("span");
     label.textContent = f.label;

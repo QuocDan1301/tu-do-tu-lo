@@ -3,21 +3,23 @@
  * Không phụ thuộc trình duyệt: sau này server dùng lại đúng bảng và các hàm này để kiểm tra.
  * Toạ độ chỗ ngồi tính bằng ô, theo gốc của món đồ (x sang phải, z âm là lùi về sau), h: cao mặt ghế, yaw: ngồi quay mặt về đâu.
  */
-import { CROP_IDS } from "./crops";
+import { CROP, CROP_IDS, isCrop } from "./crops";
 import { sated, type Give, type Needs } from "./needs";
 import { FISH_IDS, SELL_PRICE, type BagKey, type Kit } from "./tools";
 import type { Coop } from "./livestock";
 import { LOT_PRICE, houseOfMine, houseOfSign } from "./homes";
 import { laneGate, signText } from "./lanes";
+import { paddyForSale, paddyMine, paddyPrice } from "./ruong";
 import { BULK, type Area, type Point, type Rect } from "./world";
 import { vnd } from "./money";
+import { WARES } from "./homeware";
 
 /** `plate`: chỗ bày món ăn trước mặt [x, z, cao]; `desk`: bàn sát người, đặt được tay lên [mép bàn cách chỗ ngồi, cao]. */
 export interface Seat { x: number; z: number; h: number; yaw?: number; plate?: [x: number, z: number, h: number]; desk?: [edge: number, h: number] }
 export type Use =
   | { do: "ngoi"; label: string; seats: Seat[] }
-  | { do: "ngu" }
-  | { do: "nam"; label: string; x: number; z: number; h: number } // nằm nghỉ ngoài trời
+  | { do: "ngu"; lone?: boolean; h?: number } // giường; `lone`: chỉ một người nằm, `h`: nằm cao chừng này (không ghi thì 0.56)
+  | { do: "nam"; label: string; x: number; z: number; h: number; yaw?: number } // nằm nghỉ
   | { do: "quan" } // hàng quán: mở thực đơn (shared/food.ts)
   | { do: "lam"; label: string; cost: number; pay: number; wait: number; pop: string; say: string } // làm thuê: tốn sức, có tiền công, làm xong phải chờ
   | { do: "mua"; label: string; cost: number; gain: number; say: string } // ăn uống có trả tiền
@@ -27,8 +29,11 @@ export type Use =
   | { do: "bat"; on: string; off: string } // bật tắt
   | { do: "chuong"; coop: Coop } // chuồng của người chơi: lấy trứng, sữa, đổ máng, bán
   | { do: "vuot"; pet: number } // vuốt ve con vật mình nuôi
+  | { do: "ruong"; n: number; label: string } // biển đầu thửa ruộng: mở bảng mua, bán ruộng
   | { do: "nha_dat"; lot: number; label: string } // biển bán đất, biển tên, hòm thư: mở bảng nhà đất
-  | { do: "nuoc" | "nau" | "huong" | "bong" | "thay_do" | "kho" | "sach" | "khen" | "gio" | "lich" | "chum_gao" };
+  | { do: "nau"; h?: number } // nấu ăn; `h`: khói bốc lên từ độ cao này
+  | { do: "dan"; label: string; tone: "triangle" | "sawtooth" } // đánh đàn
+  | { do: "nuoc" | "huong" | "bong" | "thay_do" | "kho" | "sach" | "khen" | "gio" | "lich" | "chum_gao" };
 
 const see = (label: string, say: string): Use => ({ do: "doc", label, say });
 const lam = (label: string, cost: number, pay: number, wait: number, pop: string, say: string): Use => ({ do: "lam", label, cost, pay, wait, pop, say });
@@ -62,6 +67,8 @@ export const USES: Record<string, Use> = {
   ganh_hang: { do: "mua", label: "Mua quả quýt ăn", cost: 20, gain: 15, say: "Quýt nhà trồng, bóc ra thơm cả tay." },
   cay_buoi: { do: "hai", label: "Hái bưởi ăn", gain: 15, wait: 24, say: "Bưởi vườn nhà, tép nào cũng mọng.", empty: "Quả còn xanh, mai hãy hái tiếp" },
   cay_chuoi: { do: "hai", label: "Hái chuối ăn", gain: 10, wait: 24, say: "Chuối chín cây, ngọt lừ.", empty: "Nải còn lại chưa chín, mai quay lại nhé" },
+  cay_khom_chuoi: { do: "hai", label: "Hái chuối ăn", gain: 10, wait: 24, say: "Chuối chín cây, ngọt lừ.", empty: "Nải còn lại chưa chín, mai quay lại nhé" },
+  cay_du_du: { do: "hai", label: "Hái đu đủ ăn", gain: 12, wait: 24, say: "Đu đủ chín đỏ, mát ngọt cả miệng.", empty: "Quả còn xanh, mai hãy hái tiếp" },
   cay_dua: { do: "hai", label: "Hái dừa uống", gain: 15, wait: 24, say: "Nước dừa mát lịm, ngọt tới giọt cuối.", empty: "Quả thấp hái hết rồi, mai quay lại nhé" },
   cay_xoai: { do: "hai", label: "Hái xoài ăn", gain: 12, wait: 24, say: "Xoài chín cây, thơm nức mũi.", empty: "Xoài còn xanh lắm, mai hãy hái tiếp" },
   cay_mit: { do: "hai", label: "Bổ mít ăn", gain: 18, wait: 24, say: "Múi mít vàng ươm, ngọt lịm. Dính nhựa cả tay!", empty: "Mấy quả còn lại chưa chín, mai quay lại nhé" },
@@ -107,6 +114,8 @@ export const USES: Record<string, Use> = {
   bu_nhin: { do: "nghich", label: "Giật dây bù nhìn", pop: "Phạch phạch!", say: "Lũ chim sẻ giật mình bay hết. Bù nhìn làm việc tốt lắm." },
   bon_hoa: { do: "nghich", label: "Ngửi hoa", pop: "Thơm quá!" },
   sap_hoa: { do: "nghich", label: "Ngửi hoa", pop: "Thơm quá!", say: "Hoa cắt từ sáng sớm, còn đọng sương. Hiện mới bày để ngắm, chưa bán." },
+  cay_hoa_giay: { do: "nghich", label: "Ngắm hoa giấy", pop: "Đẹp quá!" },
+  cay_khom_chuoi_2: { do: "nghich", label: "Lay bụi chuối", pop: "Phần phật…" },
   cay_cau: { do: "nghich", label: "Rung cây cau", pop: "Xào xạc…" },
   cay_phuong: { do: "nghich", label: "Rung cây phượng", pop: "Xào xạc…" },
   bui_tre: { do: "nghich", label: "Rung bụi tre", pop: "Kẽo kẹt…" },
@@ -176,7 +185,7 @@ export const USES: Record<string, Use> = {
   sap_thit: see("Xem hàng thịt", "Thịt tươi mổ lúc tờ mờ sáng. Hiện mới bày để ngắm, chưa bán."),
   sap_rau: see("Xem hàng rau", "Rau hái sớm còn ướt sương. Muốn có rau thì gieo ở vườn nhà nhé."),
   chuong_ban: { do: "nghich", label: "Ngó lợn con với bê", pop: "Ụt ịt!" },
-  sap_cay: see("Xem cây giống", "Cây ăn quả ươm trong bầu đất. Hiện mới bày để ngắm, chưa bán."),
+  sap_cay: see("Xem cây giống", "Cây ăn quả ươm trong bầu đất. Muốn mua thì hỏi chị Hoa ở sạp hạt giống."),
   ban_co_giao: see("Xem bàn giáo viên", "Trên bàn có sổ điểm, hộp phấn và chồng vở chờ chấm."),
   chau_lop: see("Ngắm chậu cây", "Chậu cây của lớp, hôm nay đã có bạn trực nhật tưới rồi."),
   // ---- trong nhà
@@ -193,6 +202,7 @@ export const USES: Record<string, Use> = {
   cau_doi: see("Đọc câu đối", "Câu đối đỏ chúc nhà êm ấm, con cháu thuận hoà."),
   bang_khen: { do: "khen" },
   cua_so: see("Nhìn ra cửa sổ", "Ngoài kia vườn xanh mướt, gió đưa mùi lúa thoảng vào."),
+  ...Object.fromEntries(WARES.flatMap((w) => (w.use ? [[w.id, w.use]] : []))),
 };
 // bàn ghế làm to lên thì chỗ ngồi, chỗ bày món cũng dời theo
 for (const [k, [s, v]] of Object.entries(BULK)) {
@@ -200,6 +210,8 @@ for (const [k, [s, v]] of Object.entries(BULK)) {
   if (u?.do === "ngoi") u.seats = u.seats.map((q) => ({ ...q, x: q.x * s, z: q.z * s, h: q.h * v, ...(q.plate ? { plate: [q.plate[0] * s, q.plate[1] * s, q.plate[2] * v] as [number, number, number] } : {}), ...(q.desk ? { desk: [q.desk[0] * s, q.desk[1] * v] as [number, number] } : {}) }));
 }
 
+/** Món này có phải giường không. */
+export const isBed = (id: string) => USES[id]?.do === "ngu";
 export const USE_RANGE = 36; // đứng cách mép món đồ chừng này px là bấm F được
 export const WALL_RANGE = 76; // đồ treo tường thường có bàn tủ kê phía trước
 const FAR: Record<string, number> = { chuong_ga: 62, chuong_lon: 62, chuong_trau: 62, bu_nhin: 190 }; // bù nhìn đứng giữa ruộng, đứng trên bờ là lay được dây
@@ -210,11 +222,14 @@ export function useOf(id: string): Use | undefined {
   const mine = houseOfMine(id);
   if (lot) return { do: "nha_dat", lot: lot.number, label: `Xem lô đất, ${vnd(LOT_PRICE[lot.land])}` };
   if (mine) return { do: "nha_dat", lot: mine.number, label: mine.mine === "nha" ? "Xem nhà đất của bạn" : mine.mine === "xay" ? "Xem thợ dựng tới đâu" : "Dựng nhà trên đất của bạn" };
+  const sale = paddyForSale(id), field = paddyMine(id);
+  if (sale) return { do: "ruong", n: sale.n, label: `Xem thửa ruộng số ${sale.n}, ${vnd(paddyPrice(sale))}` };
+  if (field) return { do: "ruong", n: field.n, label: "Xem ruộng của bạn" };
   if (arch) return see("Xem cổng xóm", `Cổng ${arch.name}. Bà con trong xóm góp công dựng nên.`);
   return to && see("Xem biển", `Đi về phía ${to.left ? "tây" : "đông"} là tới ${to.place}. ${to.note}.`);
 }
 /** Biển đất đọc được từ lối vào; có nhà rồi thì hòm thư phải lại gần, để ra vào cổng không vướng gợi ý. */
-export const rangeOf = (id: string) => FAR[id] ?? (id.startsWith("dat_ban_") ? 64 : id.startsWith("dat_nha_") ? (houseOfMine(id)?.mine === "nha" ? 48 : 96) : USE_RANGE);
+export const rangeOf = (id: string) => FAR[id] ?? (/^ruong_(ban|toi)_/.test(id) ? 64 : id.startsWith("dat_ban_") ? 64 : id.startsWith("dat_nha_") ? (houseOfMine(id)?.mine === "nha" ? 48 : 96) : USE_RANGE);
 
 /** Khoảng cách từ chân tới mép món đồ, có thiên vị món đang quay mặt vào (`face`: góc quay mặt, 0 là nhìn xuống). */
 export function reach(p: Point, face: number, r: Rect): { d: number; score: number } {
@@ -248,12 +263,12 @@ export function eatProblem(k: Kit, n: Needs, give: Give, cost = 0): string | und
   return k.money < cost ? `Còn thiếu ${vnd(cost - k.money)}` : undefined;
 }
 
-const EDIBLE: BagKey[] = [...FISH_IDS, ...CROP_IDS, "trung_ga", "trung_vit"];
+const EDIBLE: BagKey[] = [...FISH_IDS, ...CROP_IDS.filter((c) => CROP[c].kind !== "qua"), "trung_ga", "trung_vit"];
 /** Món rẻ nhất trong túi nấu ăn được (để khỏi nấu mất đồ quý). */
 export const cookable = (k: Kit): BagKey | undefined =>
   EDIBLE.filter((b) => k.bag[b] > 0).sort((a, b) => (SELL_PRICE as Record<string, number>)[a] - (SELL_PRICE as Record<string, number>)[b])[0];
-/** Nấu lên ăn thì được bao nhiêu sức: đồ càng quý càng bổ. */
-export const cookGain = (b: BagKey) => Math.min(70, 25 + Math.round((SELL_PRICE as Record<string, number>)[b] / 8));
+/** Nấu lên ăn thì được bao nhiêu sức: đồ càng quý càng bổ (rau củ tính theo kg nên giá nhỏ hơn cá). */
+export const cookGain = (b: BagKey) => Math.min(70, 25 + Math.round((SELL_PRICE as Record<string, number>)[b] * (isCrop(b) ? 0.6 : 0.125)));
 
 /** Trời tối thì lên giường là ngủ tới sáng, ban ngày chỉ nằm nghỉ. */
 export const isBedtime = (hour: number) => hour >= 18 || hour < 5;

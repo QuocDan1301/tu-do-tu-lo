@@ -13,8 +13,8 @@ export const touching = () => on;
 const standing = matchMedia("(orientation: portrait) and (pointer: coarse)");
 export const upright = () => standing.matches;
 
-/** Cần đi lại: x sang phải, y về phía trước (-1..1); `run`: đẩy hết cỡ. */
-export const stick = { x: 0, y: 0, run: false };
+/** Cần đi lại: x sang phải, y về phía trước (-1..1); `run`: đẩy quá nửa; `slow`: đẩy nhẹ thì đi chậm lại (0,45..1). */
+export const stick = { x: 0, y: 0, run: false, slow: 1 };
 
 const SWAP: [RegExp, string][] = [
   [/Bấm số trên từng ô để cầm, Space để dùng\. Bấm I mở kho đồ để xếp lại thanh dụng cụ\./, "Chạm vào từng ô để cầm, bấm nút tròn to bên phải để dùng. Chạm Kho đồ để xếp lại thanh dụng cụ."],
@@ -41,18 +41,18 @@ const SWAP: [RegExp, string][] = [
 export const phone = (s: string) => (on ? SWAP.reduce((t, [a, b]) => t.replace(a, b), s) : s);
 
 type Row = [key: string, what: string];
-interface Host { press: (code: string) => void; hold: (code: string, down: boolean) => void; changed: () => void }
+interface Host { press: (code: string) => void; hold: (code: string, down: boolean) => void; tap: (x: number, y: number) => void; changed: () => void }
 /** Những gì cần biết mỗi khung hình để hiện đúng nút. */
 export interface TouchView { panel: boolean; decor: boolean; riding: boolean; bike: boolean; busy: boolean }
 
 let host: Host;
-let grip: { id: number; x: number; y: number } | undefined;
+let grip: { id: number; x: number; y: number; from: [number, number, number]; far: number } | undefined;
 let using: number | undefined;
 const CODE: Record<string, string> = { Esc: "Escape" };
 
 function letGo() {
   grip = undefined;
-  Object.assign(stick, { x: 0, y: 0, run: false });
+  Object.assign(stick, { x: 0, y: 0, run: false, slow: 1 });
   const s = $("stick");
   s.classList.remove("live", "run");
   s.style.translate = "";
@@ -103,22 +103,36 @@ export function makeTouch(h: Host) {
     const x = Math.max(r + 4, e.clientX), y = Math.min(innerHeight - r - 4, e.clientY);
     base.style.translate = `${x - cx}px ${y - cy}px`;
     base.classList.add("live");
-    grip = { id: e.pointerId, x, y };
+    grip = { id: e.pointerId, x, y, from: [e.clientX, e.clientY, performance.now()], far: 0 };
     push(e);
   });
   const push = (e: PointerEvent) => {
     if (!grip || e.pointerId !== grip.id) return;
-    const R = base.offsetWidth / 2, dx = e.clientX - grip.x, dy = e.clientY - grip.y, d = Math.hypot(dx, dy), k = d > R ? R / d : 1;
-    knob.style.translate = `${dx * k}px ${dy * k}px`;
-    const go = d > R * 0.22;
+    const R = base.offsetWidth / 2;
+    let dx = e.clientX - grip.x, dy = e.clientY - grip.y, d = Math.hypot(dx, dy);
+    grip.far = Math.max(grip.far, Math.hypot(e.clientX - grip.from[0], e.clientY - grip.from[1]));
+    if (d > R) {
+      // ngón tay trôi ra ngoài thì cần chạy theo, để lúc muốn quay đầu chỉ phải gạt nhẹ ngược lại
+      const mx = (dx / d) * (d - R), my = (dy / d) * (d - R), [sx, sy] = base.style.translate.split(" ").map(parseFloat);
+      (grip.x += mx), (grip.y += my), (dx -= mx), (dy -= my), (d = R);
+      base.style.translate = `${(sx || 0) + mx}px ${(sy || 0) + my}px`;
+    }
+    knob.style.translate = `${dx}px ${dy}px`;
+    const k = d / R, go = k > 0.16;
     stick.x = go ? dx / d : 0;
     stick.y = go ? -dy / d : 0;
-    stick.run = d > R * 0.92;
+    stick.run = k > (stick.run ? 0.5 : 0.62);
+    stick.slow = Math.min(1, Math.max(0.45, k / 0.5));
     base.classList.toggle("run", stick.run);
   };
   pad.addEventListener("pointermove", push);
   const drop = (e: PointerEvent) => grip?.id === e.pointerId && letGo();
-  pad.addEventListener("pointerup", drop);
+  pad.addEventListener("pointerup", (e) => {
+    // chạm nhẹ rồi nhấc ngay là muốn đi tới chỗ đó, không phải gạt cần
+    const g = grip?.id === e.pointerId && grip.far < 8 && performance.now() - grip.from[2] < 260 ? grip : undefined;
+    drop(e);
+    if (g) h.tap(e.clientX, e.clientY);
+  });
   pad.addEventListener("pointercancel", drop);
 
   use.addEventListener("pointerdown", (e) => {
